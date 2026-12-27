@@ -2904,18 +2904,6 @@ function studySurface(plugin,api,primary){
         this.head.hidden=false;
         this.tabBar=this.tabButton=this.caption=null;
       }
-      // Frame the entire native tab group, including its tab strip. A note
-      // sharing the group must never inherit the study window's border.
-      syncFrame(tabs){
-        const target=tabs&&showing()&&this.containerEl.getClientRects().length?tabs:null;
-        if(target===this.frameHost)return;
-        this.frameHost?.classList.remove('sv-framed','sv-frame-static');
-        this.frameHost=target;
-        if(!target)return;
-        const win=target.ownerDocument.defaultView;
-        if(win.getComputedStyle(target).position==='static')target.classList.add('sv-frame-static');
-        target.classList.add('sv-framed');
-      }
       syncHeader(){
         if(!this.body||dead)return;
         const name=panelName();
@@ -2927,7 +2915,6 @@ function studySurface(plugin,api,primary){
           this.leaf.updateHeader?.();
         }
         const tabs=this.containerEl?.closest?.('.workspace-tabs');
-        this.syncFrame(tabs);
         const bar=tabs?.querySelector(':scope > .workspace-tab-header-container');
         const buttons=bar?.querySelectorAll('.workspace-tab-header');
         const only=buttons?.length===1?buttons[0]:null;
@@ -2983,7 +2970,6 @@ function studySurface(plugin,api,primary){
         this.syncHeader();
       }
       async onClose(){
-        this.syncFrame(null);
         this.releaseHeader();
         for(const {release} of this.childrenByPart.values())release?.();
         this.childrenByPart.clear();
@@ -3102,7 +3088,7 @@ function studySurface(plugin,api,primary){
     destroy(){
       dead=true;clearTimeout(closeTimer);watch?.disconnect();
       plugin.removeCommand?.('open-learn');
-      alternative?.remove();ribbon?.remove?.();view?.syncFrame(null);view?.releaseHeader();
+      alternative?.remove();ribbon?.remove?.();view?.releaseHeader();
       parts.clear();view?.reconcile();tab?.hide();
       for(const leaf of leaves().slice())if(leaf.view?.getViewType?.()===type)leaf.detach();
       mark.release?.();
