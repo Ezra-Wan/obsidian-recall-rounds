@@ -26,6 +26,8 @@ Yes. At new moon, the far side faces the Sun.
 
 In **Reading view** or **Live Preview**, fold the first heading with the arrow next to it. Try to answer before you expand it. Click the first box and a new note’s count goes from **0/2 to 1/2**. When you revisit the same question, click the next box. The count stays at **1/2** because you’ve still covered just one of the two questions. Click the rightmost checkmark to undo one review.
 
+**Want to read without the review controls?** Click **Hide** beside **Review groups** or click **Study view** in the status bar. Click **Study view** again to restore the groups, progress bars, and checkboxes. You can also run **Toggle study view** from the command palette. Compatible practice plugins in this vault follow this switch. Each plugin keeps its own review history.
+
 **Already have a vault full of notes?** By default, H3 headings and lines starting with `Q:` or `Q：` join the **Main** group. If you use H3 for ordinary headings too, click the settings icon beside **Review groups** in the sidebar. Under **Review scope**, set **Default review group** to **Add manually** and save. Now use **+ New group** to pick the notes you want. You can also turn off H3 under **Question matching** and keep just your question prefixes.
 
 ## Pick the next question

@@ -324,20 +324,21 @@ function addEditor(plugin){
  const editors=new Set()
  plugin.redraw=()=>{for(const view of editors)if(view.dom.isConnected)view.dispatch({effects:update.of(true)})}
  function decorations(view){
+  if(plugin.dead||plugin.studyVisible===false)return Decoration.none
   const state=view.state,file=state.field(editorInfoField,false)?.file
   if(!file||!state.field(editorLivePreviewField,false))return Decoration.none
   const c=plugin.idx.get(file.path)
-  if(!c?.qs.length||revision(state.doc.toString())!==c.rev)return Decoration.none
+  if(!c?.def||!c.qs.length||revision(state.doc.toString())!==c.rev)return Decoration.none
   const values=[]
   for(const q of c.qs){
    if(q.line>=state.doc.lines)continue
    const line=state.doc.line(q.line+1)
    if(tidy(q.level?line.text.replace(/^\s*#{1,6}\s+/,"").replace(/\s+#+$/,""):line.text)!==q.title)continue
-   const active=c.def>0,dim=active&&(plugin.mark(q)||plugin.skipped(q))
+   const dim=plugin.mark(q)||plugin.skipped(q)
    values.push(Decoration.line({class:"xr-question"+(q.level?"":" xr-plain")+(dim?" xr-dim":"")}).range(line.from))
-   if(active)values.push(Decoration.widget({widget:new Boxes(q),side:1}).range(line.to))
+   values.push(Decoration.widget({widget:new Boxes(q),side:1}).range(line.to))
   }
-  if(c.def&&view.dom.classList.contains("cm-editor")){
+  if(view.dom.classList.contains("cm-editor")){
    for(const h of c.entries)if(h.level===2&&h.line<state.doc.lines){
     const text=plugin.countSection(c,h)
     if(text)values.push(Decoration.widget({widget:new Count(text),side:1}).range(state.doc.line(h.line+1).to))
@@ -624,6 +625,7 @@ function pickReview(plugin,groupId=null,random=Math.random){
  return {question:round[Math.floor(random()*round.length)]}
 }
 const nextRound=(current,goal)=>current===goal?goal-1:goal
+const studyViewKey="study-view:visible:v1"
 const guideKey=(plugin,name)=>(plugin.manifest?.id||"xigai-mirror")+":guide:"+name
 function getGuidePref(plugin,name){
  const key=guideKey(plugin,name)
@@ -664,6 +666,8 @@ function setupGuide(plugin){
   if(source.trim()){el(host,"",source,"pre");return}
   const root=el(host,"xr-demo-guide",null,"section")
   const render=()=>{
+   root.hidden=plugin.studyVisible===false
+   if(root.hidden)return
    const sourceText=ctx?.getSectionInfo?.(host)?.text??plugin.raw?.get(ctx?.sourcePath)?.list.rev
    const exampleLang=sourceText&&["zh","en"].find(lang=>revision(sourceText).trim()===spaceExample(lang).text.trim())
    renderDemoGuide(root,plugin,exampleLang)
@@ -686,6 +690,7 @@ function setGuideMode(plugin,mode,persist=true){
  const next=resolveGuideLanguage(mode)
  if(plugin.guideLang===next)return
  plugin.guideLang=next
+ plugin.renderStudyToggle()
  for(const render of plugin.guideBlocks)render()
  plugin.paint()
  plugin.redraw?.()
@@ -1393,6 +1398,7 @@ module.exports=class Study extends Plugin{
   this.seq=0;this.raw=new Map();this.items=[];this.idx=new Map();this.version=0;this.queue=Promise.resolve()
   this.bar=this.addStatusBarItem();this.bar.classList.add("xr-status")
   const w=this.app.workspace,v=this.app.vault,cache=this.app.metadataCache
+  this.registerStudyView()
   this.registerGroups()
   this.registerChoices(w)
   this.obs=new MutationObserver(()=>this.schedule())
@@ -1421,7 +1427,7 @@ module.exports=class Study extends Plugin{
    this.settingsTab=new Options(this.app,this)
    this.addSettingTab(this.settingsTab)
    this.registerEvent(w.on("file-menu",(menu,file)=>{
-    if(file.extension&&file.extension!=="md")return
+    if(this.dead||this.studyVisible===false||file.extension&&file.extension!=="md")return
     if(file.extension==="md"){
      const c=this.idx.get(file.path)
      if(!c?.qs.length||c.blocked)return
@@ -1436,6 +1442,64 @@ module.exports=class Study extends Plugin{
    this.loadNotes()
    if(this.s.pendingRules)this.showRuleBanner()
   })
+ }
+ // Only a visibility bit crosses the workspace. Each plugin owns its own UI.
+ registerStudyView(){
+  const w=this.app.workspace,key=studyViewKey
+  let initial=true
+  try{
+   const saved=this.app.loadLocalStorage?this.app.loadLocalStorage(key):
+    JSON.parse(window.localStorage.getItem(this.app.vault.getName()+":"+key))
+   if(typeof saved==="boolean")initial=saved
+  }catch{/* Storage is optional. */}
+  // A peer already running in this vault knows about in-memory changes too.
+  w.trigger?.("study-view:query-v1",visible=>{
+   if(typeof visible==="boolean")initial=visible
+  })
+  this.studyVisible=initial
+  this.studyToggle=keyboardButton(this.bar,"xr-study-toggle","",()=>this.toggleStudyView())
+  this.renderStudyToggle()
+  this.addCommand?.({id:"toggle-study-view",name:"切换学习视图 / Toggle study view",callback:()=>this.toggleStudyView()})
+  this.registerEvent(w.on("study-view:change-v1",visible=>this.setStudyView(visible)))
+  this.registerEvent(w.on("study-view:query-v1",reply=>{
+   if(!this.dead&&typeof reply==="function")reply(this.studyVisible)
+  }))
+  this.registerEvent(w.on("study-view:recall-query-v1",reply=>{
+   if(!this.dead&&typeof reply==="function")reply(true)
+  }))
+  w.trigger?.("study-view:recall-v1",true)
+ }
+ renderStudyToggle(){
+  const b=this.studyToggle,t=localText(this)
+  if(!b)return
+  b.textContent=this.studyVisible?t("学习视图 · 开","Study view · On"):t("学习视图 · 关","Study view · Off")
+  b.title=this.studyVisible?t("隐藏学习视图","Hide study view"):t("显示学习视图","Show study view")
+  b.setAttribute("aria-label",t("学习视图","Study view"))
+  b.setAttribute("aria-pressed",String(this.studyVisible))
+ }
+ toggleStudyView(){
+  if(this.dead)return
+  const visible=!this.studyVisible,key=studyViewKey
+  this.setStudyView(visible)
+  try{
+   if(this.app.saveLocalStorage)this.app.saveLocalStorage(key,visible)
+   else window.localStorage.setItem(this.app.vault.getName()+":"+key,JSON.stringify(visible))
+  }catch{/* Keep toggling available even if the vault is read-only. */}
+  this.app.workspace.trigger?.("study-view:change-v1",visible)
+ }
+ setStudyView(visible){
+  if(this.dead||typeof visible!=="boolean"||this.studyVisible===visible)return
+  this.studyVisible=visible
+  this.renderStudyToggle()
+  if(visible)this.paint()
+  else{
+   this.dialog?.close()
+   this.cancelTarget?.()
+   this.clearStudyControls()
+  }
+  // Live Preview is owned by CodeMirror. Update its decorations, never its DOM.
+  this.redraw?.()
+  for(const render of this.guideBlocks||[])render()
  }
  restoreDisplaced(draft){
   // Restore only records that matching displaced, never later changes to the same key.
@@ -1491,7 +1555,7 @@ module.exports=class Study extends Plugin{
  }
  valid(row){
   const current=this.idx.get(row.path)
-  return !this.dead&&current?.def&&current.rev===row.rev&&
+  return !this.dead&&this.studyVisible!==false&&current?.def&&current.rev===row.rev&&
     current.entries.some(r=>r.line===row.line&&r.key===row.key&&r.sectionKey===row.sectionKey)
  }
  setQuestion(q,skip){
@@ -1501,7 +1565,7 @@ module.exports=class Study extends Plugin{
   this.save()
  }
  setDocument(c,mode){
-  if(!c||this.dead||!this.idx.get(c.path)?.def||c.rev!==this.idx.get(c.path).rev)return
+  if(!c||this.dead||this.studyVisible===false||!this.idx.get(c.path)?.def||c.rev!==this.idx.get(c.path).rev)return
   if(mode==null)delete this.s.documents[c.path]
   else this.s.documents[c.path]=mode
   this.save(true)
@@ -1586,7 +1650,7 @@ module.exports=class Study extends Plugin{
    }
   })
   this.registerEvent(w.on("editor-menu",(menu,editor,info)=>{
-   if(editor.getSelection())return
+   if(this.dead||this.studyVisible===false||editor.getSelection())return
    const c=this.idx.get(info?.file?.path||w.getActiveFile()?.path)
    if(!c||(editor.getValue&&revision(editor.getValue())!==c.rev))return
    const line=editor.getCursor().line
@@ -1594,6 +1658,7 @@ module.exports=class Study extends Plugin{
   }))
   if(!Menu)return
   const onContext=e=>{
+   if(this.dead||this.studyVisible===false)return
    const t=e.target
    if(!t?.closest||t.closest("a,button,code,input,textarea")||t.ownerDocument.getSelection()?.toString())return
    const node=t.closest("h1,h2,h3,h4,h5,h6,.xr-qline")
@@ -1627,6 +1692,7 @@ module.exports=class Study extends Plugin{
   })
  }
  assign(path,folder,i){
+  if(this.dead||this.studyVisible===false)return
   const key=folder?(path.endsWith("/")?path:path+"/"):path
   const map=folder?this.s.folders:this.s.groups
   if(i==null)delete map[key];else map[key]=i
@@ -1758,7 +1824,7 @@ module.exports=class Study extends Plugin{
  group(c){return c.def}
  mark(q){return q.conflict?0:(this.s.marks[q.key]??0)}
  schedule(){
-  if(!this.dead&&!this.frame)this.frame=this.bar.ownerDocument?.defaultView?.requestAnimationFrame?.(()=>{
+  if(!this.dead&&this.studyVisible!==false&&!this.frame)this.frame=this.bar.ownerDocument?.defaultView?.requestAnimationFrame?.(()=>{
    this.frame=null
    this.paint()
   })
@@ -1850,6 +1916,7 @@ module.exports=class Study extends Plugin{
   return c?.qs.length&&!c.blocked?c:null
  }
  showGroup(mode,deck,seed){
+  if(this.dead||this.studyVisible===false)return
   this.dialog?.close()
   this.dialog=new GroupDialog(this,mode,deck,seed)
   this.dialog.open()
@@ -1857,9 +1924,9 @@ module.exports=class Study extends Plugin{
  quickGroup(){this.showGroup("pick",null,this.activeItem())}
  editGroup(deck=null,seed=null){this.showGroup("edit",deck,seed)}
  async randomReview(groupId=null){
-  if(this.dead||this.jumping)return
+  if(this.dead||this.studyVisible===false||this.jumping)return
   const t=localText(this)
-  const tell=(zh,en)=>{if(!this.dead&&Notice)new Notice(t(zh,en))}
+  const tell=(zh,en)=>{if(!this.dead&&this.studyVisible!==false&&Notice)new Notice(t(zh,en))}
   const wait=()=>tell("正在整理题目，请稍后再试。","Questions are still being indexed. Try again in a moment.")
   if(!this.indexed)return wait()
   const {question:q,pending,conflicts,completed}=pickReview(this,groupId)
@@ -2062,7 +2129,14 @@ module.exports=class Study extends Plugin{
  registerGroups(){
   if(!this.addCommand)return
   for(const {id,name,en,keys,run} of guideCommands){
-   const command={id,name:name+" / "+en,callback:()=>run(this)}
+   const command={id,name:name+" / "+en}
+   if(["quick-group","new-group","manage-groups"].includes(id)){
+    command.checkCallback=checking=>{
+     if(this.dead||this.studyVisible===false)return false
+     if(!checking)run(this)
+     return true
+    }
+   }else command.callback=()=>run(this)
    if(keys)command.hotkeys=keys.map(k=>({...k,modifiers:[...k.modifiers]}))
    this.addCommand(command)
   }
@@ -2080,6 +2154,7 @@ module.exports=class Study extends Plugin{
    if(this.groupCommands.has(id))continue
    this.groupCommands.set(id,name)
    this.addCommand({id:"toggle-group-"+id,name:localText(this)("将当前章加入或移出「"+name+"」","Toggle this note in "+name),checkCallback:checking=>{
+    if(this.dead||this.studyVisible===false)return false
     const c=this.activeItem()
     if(!c)return false
     if(!checking)this.toggleFile(c.path,id)
@@ -2222,6 +2297,11 @@ module.exports=class Study extends Plugin{
   el(head,"",zh?"背诵组":"Review groups","span")
   settingsEntry(this,head)
   keyboardButton(head,"xr-new",zh?"＋ 新建组":"＋ New group",()=>this.editGroup())
+  const hide=keyboardButton(head,"xr-link xr-hide-study",zh?"收起":"Hide",()=>{
+   if(this.studyVisible)this.toggleStudyView()
+  })
+  hide.title=zh?"收起学习视图，在状态栏重新打开":"Hide study view. Reopen it from the status bar."
+  hide.setAttribute("aria-label",hide.title)
   const list=el(p,"xr-decks")
   for(const deck of this.s.decks)this.panel(list,deck)
  }
@@ -2293,8 +2373,8 @@ module.exports=class Study extends Plugin{
   if(overall==null)btn(wrap,off?t("恢复","Restore"):"−",off?t("恢复此题","Include this question"):t("免背此题","Skip this question"),()=>{this.setQuestion(q,!off)}).classList.add("xr-skip")
  }
  paint(){
+  if(this.dead||this.studyVisible===false)return
   const t=localText(this)
-  if(this.dead)return
   this.obs.disconnect()
   const w=this.app.workspace
   const watch=new Set()
@@ -2328,7 +2408,7 @@ module.exports=class Study extends Plugin{
   for(const leaf of w.getLeavesOfType("markdown")){
    const view=leaf.view,root=view.contentEl;if(!root)continue
    const c=this.idx.get(view.file?.path),g=c?.def,reading=view.getMode()==="preview"
-   root.classList.toggle("xr-study",!!c?.qs.length)
+   root.classList.toggle("xr-study",!!(g&&c.qs.length))
    watch.add(root)
    if(c&&g&&c.qs.length&&c.path===current){const {n,d}=this.stats([c]);status=t("本章  "+d+" / "+n+"　剩 "+(n-d)+" 题",d+" / "+n+" · "+(n-d)+" left")}
    if(!reading)continue
@@ -2378,7 +2458,7 @@ module.exports=class Study extends Plugin{
      const count=row&&g?this.countSection(c,row):""
      sync(h,"xr-section-count",count||null,p=>{p.textContent=count})
     }
-    h.classList.toggle("xr-question",!!q)
+    h.classList.toggle("xr-question",!!(g&&q))
     h.classList.toggle("xr-dim",!!(g&&q&&(this.mark(q)||this.skipped(q))))
     sync(h,"xr-inline",g&&q?JSON.stringify([q.key,q.line,signature,this.mark(q),this.skipped(q),this.overall(q)]):null,p=>this.controls(p,q))
    }
@@ -2417,15 +2497,25 @@ module.exports=class Study extends Plugin{
   this.guideBlocks.clear()
   this.cancelTarget?.()
   this.dead=true
+  this.app.workspace.trigger?.("study-view:recall-v1",false)
+  this.clearStudyControls()
+  this.studyToggle?.remove()
+ }
+ clearStudyControls(){
   const win=this.bar.ownerDocument?.defaultView
-  win?.clearTimeout(this.wait)
+  if(this.dead)win?.clearTimeout(this.wait)
   win?.cancelAnimationFrame?.(this.frame)
+  this.frame=null
+  this.bar.querySelector(".xr-foot")?.remove()
+  this.targets=new WeakMap()
   this.obs.disconnect()
   for(const doc of this.reviewDocuments()){
-   doc.querySelectorAll(".xr-inline,.xr-head,.xr-badge,.xr-section-count,.xr-totals").forEach(e=>e.remove())
+   doc.querySelectorAll(".xr-inline,.xr-head,.xr-badge,.xr-section-count,.xr-totals")
+    .forEach(e=>{if(!e.closest(".cm-editor"))e.remove()})
    doc.querySelectorAll(".xr-qline").forEach(x=>x.replaceWith(...x.childNodes))
    doc.querySelectorAll(".xr-study").forEach(e=>e.classList.remove("xr-study"))
-   doc.querySelectorAll(".xr-muted,.xr-dim,.xr-question").forEach(e=>e.classList.remove("xr-muted","xr-dim","xr-question"))
+   doc.querySelectorAll(".xr-muted,.xr-dim,.xr-question")
+    .forEach(e=>{if(!e.closest(".cm-editor"))e.classList.remove("xr-muted","xr-dim","xr-question")})
   }
  }
 }

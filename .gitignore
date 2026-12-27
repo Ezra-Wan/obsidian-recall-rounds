@@ -10,6 +10,7 @@
 !/versions.json
 !/tests/
 !/tests/random-review.test.cjs
+!/tests/study-view.test.cjs
 !/LICENSE
 !/README.zh-CN.md
 !/images/

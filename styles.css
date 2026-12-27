@@ -43,6 +43,21 @@ body .xr-ctrl button.xr-skip:not(:first-child) {position:absolute;left:100%;top:
 body .xr-ctrl button.xr-skip:hover {color:var(--text-normal)}
 .xr-status:empty,.xr-totals:empty{display:none}
 
+.xr-status{display:flex;align-items:center;gap:8px}
+body .xr-status button.xr-study-toggle{
+ display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+ background:transparent;box-shadow:none;border:0;border-radius:var(--radius-s,5px);
+ color:var(--text-muted);font:inherit;padding:1px 6px;height:auto;cursor:pointer
+}
+body .xr-status button.xr-study-toggle::before{
+ content:"";width:7px;height:7px;border:1px solid currentColor;border-radius:50%
+}
+body .xr-status button.xr-study-toggle[aria-pressed=true]{color:var(--text-normal)}
+body .xr-status button.xr-study-toggle[aria-pressed=true]::before{
+ border-color:var(--interactive-accent);background:var(--interactive-accent)
+}
+body .xr-status button.xr-study-toggle:hover{background:var(--background-modifier-hover)}
+body .xr-status button.xr-study-toggle:focus-visible{outline:2px solid var(--interactive-accent);outline-offset:-2px}
 .xr-foot{display:flex;align-items:center;gap:9px}
 .xr-ctrl .xr-skip:not(:focus){opacity:0}
 .xr-ctrl:hover .xr-skip,.xr-ctrl .xr-skip:first-child{opacity:1}
