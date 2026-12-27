@@ -698,11 +698,268 @@ function resolveGuideLanguage(mode){
  }
  return "en"
 }
+// The diagrams are drawn from fixed UI primitives. No note text, user answers,
+// remote assets or vault APIs are needed for a practice run.
+function drawLessonFrame(doc,lesson,step,choice) {
+  const node=(parent,tag,attrs={},content)=>{
+    const child=doc.createElementNS('http://www.w3.org/2000/svg',tag);
+    for(const [key,value] of Object.entries(attrs))child.setAttribute(key,String(value));
+    if(content!=null)child.textContent=content;
+    if(parent)parent.appendChild(child);
+    return child;
+  };
+  const W=360,H=190;
+  const svg=node(null,'svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':step===4?lesson.action(choice):lesson.alt[step]});
+  const ink='#f9d583',purple='#b9a4fc',fg='#e4e4e6',muted='#b0afb6';
+  const rect=(x,y,w,h,fill,r=0,stroke='none')=>node(svg,'rect',{x,y,width:w,height:h,fill,rx:r,stroke});
+  const text=(x,y,value,size=14,fill=fg,weight=450,anchor='start')=>
+    node(svg,'text',{x,y,'font-size':size,fill,'font-weight':weight,'text-anchor':anchor},value);
+  const line=(d,stroke=muted,width=1.7,fill='none',transform,opacity=1)=>
+    node(svg,'path',{d,stroke,'stroke-width':width,'stroke-linecap':'round','stroke-linejoin':'round',fill,opacity,...(transform?{transform}:{})});
+  const icon=(x,y,path,color=muted,size=17,width=1.8)=>line(path,color,width,'none',`translate(${x} ${y}) scale(${size/24})`);
+  const logo=(x,y,s)=>{
+    icon(x,y,'M2.75 11.15 A9.3 9.3 0 1 0 11.33 2.72',purple,s,2.53);
+    icon(x,y,'M9.1 8.3 V16.6 M9.1 13.97 C9.1 10.56 11.76 8.15 15.07 8.15',purple,s,2.92);
+    node(svg,'circle',{cx:x+s*5.45/24,cy:y+s*5.4/24,r:s*1.64/24,fill:'#77d8b7'});
+  };
+  // A transparent opening in the scrim keeps the actual control legible.
+  function spot(x,y,w,h,r=6,opacity=.47) {
+    const d=`M0 0H360V190H0Z M${x+r} ${y}h${w-2*r}q${r} 0 ${r} ${r}v${h-2*r}q0 ${r} ${-r} ${r}h${2*r-w}q${-r} 0 ${-r} ${-r}v${2*r-h}q0 ${-r} ${r} ${-r}Z`;
+    node(svg,'path',{d,fill:'#050507','fill-opacity':opacity,'fill-rule':'evenodd'});
+  }
+  function ring(x,y,w,h,tilt=-7) {
+    const transform=`translate(${x} ${y}) rotate(${tilt}) scale(${w/100} ${h/100})`;
+    const nib=(d,width,opacity)=>line(d,ink,width,'none',transform,opacity).setAttribute('vector-effect','non-scaling-stroke');
+    nib('M30 -44 C-15 -64 -56 -32 -50 8 C-44 57 21 62 45 25 C63 -5 39 -49 -12 -49',2.35,.97);
+    nib('M-47 19 C-34 60 28 57 45 30 M-17 -46 C4 -51 32 -40 43 -22',1.2,.75);
+  }
+  function arrow(tail,head) {
+    line(tail,ink,2.15);line(head,ink,2.65);
+  }
+  rect(0,0,W,H,'#202022');
+  const {en,quiz}=lesson;
+  if(step===0){
+    rect(0,0,46,H,'#28282a');rect(45,0,1,H,'#3d3d40');
+    rect(46,0,314,37,'#29292c');rect(46,36,314,1,'#3a3a3c');
+    icon(14,11,'M4 4h16v16H4zM10 4v16',muted,18);
+    icon(14,50,'M10 17a7 7 0 1 1 .01 0 M15 15l6 6',muted,18);
+    icon(14,84,'M4 6h6l2 2h8v12H4zM4 11h16',muted,18);
+    logo(11,116,24);
+    icon(14,160,'M4 5v14l8-5 8 5V5Z',muted,18);
+    icon(62,10,'M3 5c4-1 6 0 9 2 3-2 6-3 9-2v14c-3-1-6 0-9 2-3-2-6-3-9-2ZM12 7v14',muted,16);
+    text(86,23,lesson.note,13);
+    text(71,78,lesson.note,21,fg,650);
+    text(72,110,lesson.question,en?12.3:14,fg,500);
+    rect(72,126,quiz?160:200,6,'#504f56',3);
+    rect(72,143,quiz?120:160,6,'#46464b',3);
+    spot(6,111,34,34,8,.53);ring(23.5,128,41,43,-20);
+    arrow('M133 164 Q97 170 53 139','M66 138 Q57 138 51 138 L58 150');
+    line('M45 104l4 -7M52 110l9 -4',ink,2);
+  }else if(step===1){
+    logo(19,14,20);text(47,29,quiz?'Quiz':'Recall',15,fg,600);
+    icon(318,15,'M6 9l6 6 6-6',muted,18);
+    lesson.panel({rect,text,icon,line,fg,muted,purple});
+    spot(293,82,31,34,7,.42);ring(309,99,45,45,9);
+    arrow('M218 151 C247 155 264 149 290 122','M275 125 Q284 123 291 120 L289 134');
+    line('M331 79l6 -7M336 88l9 -3',ink,2);
+  }else{
+    lesson.detail({rect,text,icon,line,spot,ring,arrow,fg,muted,purple,ink},step,choice);
+  }
+  return svg;
+}
+
+function recallLesson(language){
+  const en=language==='en';
+  const question=en?'Which planet is known as the Red Planet?':'哪颗行星被称为“红色星球”？';
+  return {
+    en,note:en?'Space':'太空',question,
+    steps:en?['Open Learn','Draw a question','Reveal the answer','Check the first box']:['打开 Learn','随机抽背','展开答案','点第一格打卡'],
+    alt:en?['Click the round R in the ribbon to open Learn','Click the shuffle icon next to a review group','Recall the answer, then click Show answer','Click the first checkbox next to the question']:
+      ['点击左侧的圆形 R，打开 Learn','点击背诵组右侧的交叉箭头，随机抽背','先想一遍答案，再点展开答案','点击题目旁的第一个方格，记录第一遍'],
+    hints:en?['The round R on the left','The crossing arrows','Recall it first','One check per review']:['左侧栏的圆形 R','组名旁的交叉箭头','先想一遍，再核对','每背一遍，勾一格'],
+    panel({rect,text,icon,fg,muted}){
+      icon(22,46,'M3 5c4-1 6 0 9 2 3-2 6-3 9-2v14c-3-1-6 0-9 2-3-2-6-3-9-2ZM12 7v14');
+      text(46,60,en?'Review groups':'背诵组',14,muted,600);
+      text(324,60,en?'+ New group':'+ 新建组',13,muted,500,'end');
+      text(22,97,en?'Space':'随手背',16,fg,600);
+      icon(82,84,'M6 9l6 6 6-6',muted,15);
+      text(235,97,'0 / 3',14,fg,500,'end');
+      rect(22,108,213,6,'#4a4a4d',3);
+      rect(259,84,65,30,'#38383c',6);
+      icon(267,90,'M3 5h3m3 0h11M3 11h3m3 0h5M3 17h3m4 4 1-4 8-8 3 3-8 8z',fg,18);
+      rect(294,84,30,30,'#357d67',6);
+      icon(300,90,'M3 6h2c6.7 0 6.7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2.1 0 3.6-1.5 5-3.5M14 9.5c1.3-2 2.5-3.5 4.5-3.5H21m-3-3 3 3-3 3','#fff',18,2.1);
+    },
+    detail({rect,text,icon,ring,spot,arrow,muted,fg},step){
+      const reveal=step>=3,teal='#80d9bd';
+      text(23,26,en?'Space   /   Solar System':'太空   /   太阳系',12,muted);
+      if(en){
+        text(23,53,'Which planet is known as',15.5,fg,600);
+        text(23,73,'the Red Planet?',15.5,fg,600);
+      }else text(23,68,question,16,fg,650);
+      ['#7bceb2','#71a7dd','#b197dd'].forEach((c,i)=>rect(260+i*26,55,16,16,'#262626',4,c));
+      rect(23,95,309,reveal?73:42,'#233933',6);
+      icon(35,106,'M9 18c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9ZM10 22h4',teal,18);
+      text(62,121,en?'Show answer':'展开答案',14,teal,600);
+      icon(en?161:126,107,reveal?'M6 9l6 6 6-6':'M9 6l6 6-6 6',teal,16);
+      if(reveal){
+        text(36,151,en?'Mars.':'火星。',15,fg,500);
+        if(step===4){
+          rect(260,55,16,16,'#338867',4);
+          icon(261,56,'M5 12l5 5L20 6','#fff',14,3);
+          return;
+        }
+        spot(254,49,28,28,6,.34);ring(268,63,35,36,12);
+        arrow('M212 136 Q256 131 265 86','M255 96 L266 84 L271 99');
+      }else{
+        spot(24,96,en?166:128,40,7,.39);
+        ring(en?106:88,116,en?179:151,58,-4);
+        if(en)arrow('M278 155 Q229 159 200 133','M212 134 L199 131 L204 145');
+        else arrow('M260 156 Q211 162 170 132','M184 132 L168 130 L174 145');
+      }
+    },
+    action:()=>en?'First review recorded in the demo.  1 / 3':'已打卡一题　1 / 3'
+  };
+}
+
+// One note can host multiple independent demos. Only the focused demo handles
+// keys. Nothing is registered on the workspace, and no answer reaches storage.
+function mountRoundsGuide(host,makeLesson){
+  const doc=host.ownerDocument;
+  const add=(parent,tag,name,label)=>{
+    const item=doc.createElement(tag);
+    item.className=name;
+    if(label!=null)item.textContent=label;
+    parent.appendChild(item);
+    return item;
+  };
+  const root=add(host,'section','rounds-tutor');
+  const button=(parent,name,label,fn)=>{
+    const b=add(parent,'button',name,label);
+    b.type='button';
+    b.addEventListener('click',e=>{e.stopPropagation();fn()});
+    return b;
+  };
+  let lesson,step=-1,choice=-1;
+  function show(next,focus=true){
+    if(next===-1||step===-1)lesson=makeLesson();
+    if(next<=2)choice=-1;
+    if(next===3&&lesson.quiz&&choice<0)choice=1;
+    step=next;
+    const {en,quiz,steps,alt}=lesson;
+    const title=en?'Review a question':quiz?'刷一道选择题':'背一道大题';
+    root.replaceChildren();
+    root.className='rounds-tutor'+(step>=0?' rt-active':'');
+    root.lang=en?'en':'zh-CN';
+    root.setAttribute('aria-label',title);
+    const head=add(root,'div','rt-head');
+    if(step<0){
+      add(head,'strong','rt-title',title);
+      const start=button(head,'rt-start',en?'Try it':'跟着做',()=>show(0));
+      const board=add(root,'div','rt-board');
+      steps.forEach((label,index)=>{
+        const tile=button(board,'rt-tile',null,()=>show(index));
+        tile.setAttribute('aria-label',(en?'Practice step ':'试一试，第 ')+(index+1)+(en?' · ':' 步，')+alt[index]);
+        tile.appendChild(drawLessonFrame(doc,lesson,index,index===3?1:-1));
+        const caption=add(tile,'span','rt-caption');
+        add(caption,'span','rt-number','0'+(index+1));
+        add(caption,'span','rt-caption-text',label);
+      });
+      if(focus)start.focus({preventScroll:true});
+      return;
+    }
+    const end=step===4;
+    const heading=add(head,'strong','rt-title',end?title:steps[step]);
+    heading.setAttribute('aria-live','polite');
+    if(!end)add(head,'span','rt-page',`${step+1} / 4`);
+    const leave=button(head,'rt-exit','×',()=>show(-1));
+    leave.setAttribute('aria-label',en?'Exit tutorial':'退出演示');
+    leave.title=leave.getAttribute('aria-label')+' (Esc)';
+    const scene=add(root,'div','rt-scene');
+    scene.appendChild(drawLessonFrame(doc,lesson,step,choice));
+    const foot=add(root,'div','rt-foot');
+    const status=add(foot,'span','rt-status',end?lesson.action(choice):lesson.hints[step]);
+    status.setAttribute('role','status');
+    scene.scrollIntoView?.({block:'nearest',inline:'nearest'});
+    if(end){
+      const replay=button(foot,'rt-start',en?'Replay':'再来一次',()=>show(0));
+      replay.focus({preventScroll:true});
+      return;
+    }
+    const back=button(foot,'rt-back',step===0?(en?'Overview':'图解'):(en?'Back':'上一步'),()=>show(step-1));
+    back.setAttribute('aria-label',back.textContent);
+    const target=(x,y,w,h,label,fn,primary=true)=>{
+      const b=button(scene,'rt-target',null,fn);
+      b.setAttribute('aria-label',label);
+      b.style.left=x/3.6+'%';b.style.top=y/1.9+'%';
+      b.style.width=w/3.6+'%';b.style.height=h/1.9+'%';
+      if(primary){
+        b.className+=' rt-circled';
+        b.focus({preventScroll:true});
+      }
+      return b;
+    };
+    const nextStep=()=>show(step+1);
+    if(step===0)target(1,106,45,45,alt[0],nextStep);
+    else if(step===1)target(289,78,42,42,alt[1],nextStep);
+    else if(quiz){
+      if(step===2){
+        scene.tabIndex=-1;
+        scene.setAttribute('role','group');
+        scene.setAttribute('aria-label',alt[2]);
+        scene.focus({preventScroll:true});
+      }
+      lesson.options.forEach((label,i)=>{
+        const row=target(22,55+i*22,312,22,lesson.keys[i]+' '+label,()=>choose(i),false);
+        row.setAttribute('aria-pressed',String(choice===i));
+        row.setAttribute('aria-keyshortcuts',lesson.keys[i]);
+      });
+      if(step===3)target(200,144,139,40,'确认答案',nextStep).setAttribute('aria-keyshortcuts','Space');
+    }else if(step===2)target(23,94,309,45,alt[2],nextStep);
+    else target(249,44,34,38,alt[3],nextStep);
+  }
+  function choose(i){choice=i;show(3)}
+  root.addEventListener('keydown',event=>{
+    if(step<0||event.isComposing||event.ctrlKey||event.metaKey||event.altKey)return;
+    let apply;
+    if(event.key==='Escape')apply=()=>show(-1);
+    else if(step<4&&event.key==='ArrowLeft')apply=()=>show(step-1);
+    else if(lesson.quiz&&(step===2||step===3)){
+      if(step===2&&event.key===' '&&event.target.classList.contains('rt-scene')){
+        event.preventDefault();event.stopPropagation();return;
+      }
+      const i=lesson.keys.indexOf(event.key.toUpperCase());
+      if(i>=0&&event.key.length===1)apply=()=>choose(i);
+      else if(step===3&&event.key===' '&&event.target.classList.contains('rt-target'))apply=()=>show(4);
+    }
+    if(!apply)return;
+    event.preventDefault();
+    event.stopPropagation();
+    if(!event.repeat)apply();
+  });
+  show(-1,false);
+}
+
 function setupGuide(plugin){
  const stored=getGuidePref(plugin,"language")
  plugin.guideMode=["zh","en"].includes(stored)?stored:"auto"
  plugin.guideLang=resolveGuideLanguage(plugin.guideMode)
  plugin.guideBlocks=new Set()
+ plugin.registerMarkdownCodeBlockProcessor?.("recall-rounds-guide",(source,host,ctx)=>{
+  if(source.trim()){el(host,"",source,"pre");return}
+  const render=()=>{
+   host.replaceChildren()
+   mountRoundsGuide(host,()=>recallLesson(plugin.guideLang))
+  }
+  if(MarkdownRenderChild&&ctx?.addChild){
+   const owner=new MarkdownRenderChild(host)
+   const update=()=>{if(host.firstElementChild?.lang!==(plugin.guideLang==="zh"?"zh-CN":"en"))render()}
+   plugin.guideBlocks.add(update)
+   owner.register(()=>plugin.guideBlocks.delete(update))
+   ctx.addChild(owner)
+  }
+  render()
+ })
  plugin.registerMarkdownCodeBlockProcessor?.("question-review-guide",(source,host,ctx)=>{
   // Only an explicitly empty guide block opts in. Never hide code a user wrote.
   if(source.trim()){el(host,"",source,"pre");return}
@@ -711,7 +968,7 @@ function setupGuide(plugin){
    root.hidden=plugin.studyVisible===false
    if(root.hidden)return
    const sourceText=ctx?.getSectionInfo?.(host)?.text??plugin.raw?.get(ctx?.sourcePath)?.list.rev
-   const exampleLang=sourceText&&["zh","en"].find(lang=>revision(sourceText).trim()===spaceExample(lang).text.trim())
+   const exampleLang=sourceText&&["zh","en"].find(lang=>matchesSpaceExample(sourceText,lang))
    renderDemoGuide(root,plugin,exampleLang)
   }
   plugin.guideBlocks.add(render)
@@ -742,7 +999,11 @@ function setGuideMode(plugin,mode,persist=true){
 }
 // These are ordinary editable notes. Localize the example when it is opened,
 // never by translating a user's file or changing the question index.
-function spaceExample(language){
+function matchesSpaceExample(text,language){
+ const clean=revision(text).trim()
+ return [false,true].some(legacy=>clean===spaceExample(language,legacy).text.trim())
+}
+function spaceExample(language,legacy=false){
  const zh=language==="zh"
  const name=zh?"太空":"Space"
  const rows=zh?[
@@ -758,8 +1019,10 @@ function spaceExample(language){
   ["Q: How long does it take for sunlight to reach Earth?","About 8 minutes and 20 seconds."],
   ["#### Which planet is farthest from the Sun?","Neptune."]
  ]
- const text=[zh?"## 太阳系":"## The Solar System",...rows.map(pair=>pair.join("\n")),
-  "```question-review-guide\n```\n"].join("\n\n")
+ const questions=rows.map(([question,answer])=>legacy?question+"\n"+answer:
+  question+"\n\n> [!tip]- "+(zh?"展开答案":"Show answer")+"\n> "+answer)
+ const text=[...(legacy?[]:["```recall-rounds-guide\n```"]),
+  zh?"## 太阳系":"## The Solar System",...questions,"```question-review-guide\n```\n"].join("\n\n")
  return {name,text}
 }
 function renderDemoGuide(root,plugin,exampleLang){
@@ -2065,7 +2328,7 @@ module.exports=class Study extends Plugin{
    const path=name+(n===1?"":" "+n)+".md"
    file=vault.getAbstractFileByPath(path)
    if(!file){file=await vault.create(path,text);break}
-   if(file.extension==="md"&&revision(await vault.cachedRead(file)).trimEnd()===text.trimEnd())break
+   if(file.extension==="md"&&matchesSpaceExample(await vault.cachedRead(file),this.guideLang))break
   }
   const open=workspace.getLeavesOfType("markdown").find(leaf=>leaf.view.file===file)
   if(open){

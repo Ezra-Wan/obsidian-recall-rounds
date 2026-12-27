@@ -1,26 +1,18 @@
 # Recall Rounds · 背大题
 
-Obsidian 背题插件。对照原笔记背简答题和论述题，分组打卡，随机抽背。
-
-This branch contains unreleased code. The 3.3.0 download below predates the shared Learn panel. To use the panel with [Quiz Rounds](https://github.com/Ezra-Wan/obsidian-quiz-rounds), install `main.js`, `manifest.json` and `styles.css` from this branch.
-
-Search for **Learn** in the command palette to open the study panel or bring it back into view. The panel title is **Recall** or **Quiz & Recall** when both plugins are enabled. Click the list and pencil to manage a group or the shuffle icon to review. Hover over the progress bar or count to see the percentage. Existing progress stays in `xigai-mirror`.
+Obsidian 背题 · Practice long answers in your Obsidian notes. Draw a question, say the answer from memory, then check it against your notes.
 
 [简体中文 · 背大题](README.zh-CN.md) · [Download for desktop](https://github.com/Ezra-Wan/obsidian-recall-rounds/releases/download/3.3.0/obsidian-question-review-3.3.0.zip) · [Release notes](https://github.com/Ezra-Wan/obsidian-recall-rounds/releases/tag/3.3.0)
 
-Fold the answer under a heading, say it from memory, then open it to see what you missed. **Recall Rounds adds three small checkboxes to each question in your Obsidian notes.** The first checkmark tells you which questions you’ve covered. The other two show how often you’ve come back to them.
+![Open Learn, draw a question, reveal the answer, then check the first box.](images/recall-steps-en.png)
 
-![Version 3.3.0 checkmark example. Version 3.4.0 shows progress in Learn.](images/review-en.png)
-
-You can go straight down the page or ask for a random question across several chapters. You decide when to review and when to check a box. There’s no daily queue.
-
-### Mixing review prompts and multiple-choice questions
-
-This development branch skips content enclosed by standalone `<!-- quiz -->` and `<!-- /quiz -->` lines. A note may contain several pairs. Separate choices into questions with `---` and keep the regions unnested. Headings in a quiz do not change the surrounding review section. The regions stay out of checkmarks, counts and random review even when the choice plugin is absent.
+The guide and shared Learn panel are in this development branch. The 3.3.0 download predates both. For the new features, install `main.js`, `manifest.json` and `styles.css` from this branch.
 
 ## Start with one note
 
-After [installing](#install-or-update), open the command palette and run **Quick guide · Open Space example**. This creates an editable note in your vault. Three of its five questions have boxes at first. The guide in the note shows how to pick up the other two.
+With the [development build](#install-or-update), run **Quick guide · Open Space example** from the command palette. A new Space note starts with a four-step guide. Select **Try it** to practice without changing your review history.
+
+Scroll to the five questions. Recall an answer, then click **Show answer** to check it. Three questions have boxes by default. The guide at the end of the note shows how to include the other two.
 
 Or paste this into a note of your own.
 
@@ -39,6 +31,12 @@ In **Reading view** or **Live Preview**, fold the first heading with the arrow n
 **Want to read without the review controls?** Click the round R icon on the left to hide or restore the window and the checkboxes. You can also run **Toggle study panel**. The window opens separately by default. Use the move button to dock it. If the companion quiz plugin is installed, both plugins share the window and settings tab. Each keeps its own history.
 
 **Already have a vault full of notes?** By default, H3 headings and lines starting with `Q:` or `Q：` join the **Main** group. If you use H3 for ordinary headings too, open **Learn**, click the settings icon and select **Review**. Under **Review scope**, set **Default review group** to **Add manually** and save. Now click the group name in Learn and use **New group** to pick the notes you want. You can also turn off H3 under **Question matching** and keep just your question prefixes.
+
+Search **Learn** in the command palette. The panel is called **Recall** or **Quiz & Recall** when [Quiz Rounds](https://github.com/Ezra-Wan/obsidian-quiz-rounds) is enabled. Use the list and pencil to manage a group. Hover over its progress bar or count to see the percentage. Progress stays in `xigai-mirror`.
+
+### Mixing review prompts and multiple-choice questions
+
+This development branch skips content enclosed by standalone `<!-- quiz -->` and `<!-- /quiz -->` lines. A note may contain several pairs. Separate choices into questions with `---` and keep the regions unnested. Headings in a quiz do not change the surrounding review section. The regions stay out of checkmarks, counts and random review even when the choice plugin is absent.
 
 ## Pick the next question
 

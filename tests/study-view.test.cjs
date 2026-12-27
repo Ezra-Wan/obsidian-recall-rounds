@@ -288,3 +288,47 @@ test("guide checkmarks count a question once and undo without changing saved pro
   assert.deepEqual(p.s,original)
   p.onunload()
 })
+
+test("new Space notes have folded answers and a tutorial without altering the default index",()=>{
+  const source=readFileSync(require.resolve("../main.js"),"utf8")
+  const {spaceExample,matchesSpaceExample,headers}=compileFunction(
+    source+"\nreturn {spaceExample,matchesSpaceExample,headers}",["module","require"]
+  )({},()=>({Plugin:class {}}))
+  for(const lang of ["zh","en"]){
+    const {text}=spaceExample(lang),old=spaceExample(lang,true).text
+    assert.match(text,/^```recall-rounds-guide\n```/)
+    assert.equal(text.match(/^> \[!tip\]- /gm)?.length,5)
+    assert.ok(matchesSpaceExample(text.replaceAll("\n","\r\n"),lang))
+    assert.ok(matchesSpaceExample(old,lang))
+    assert.ok(!matchesSpaceExample(text+"\nExtra notes",lang))
+    const titles=note=>headers(note).filter(h=>h.level===3||h.level===0).map(h=>h.heading)
+    assert.equal(titles(text).length,3)
+    assert.deepEqual(titles(text),titles(old))
+  }
+})
+test("the Space command reuses an unmodified old example without replacing a user's note",async()=>{
+  const source=readFileSync(require.resolve("../main.js"),"utf8")
+  const {spaceExample}=compileFunction(source+"\nreturn {spaceExample}",["module","require"])({},()=>({Plugin:class {}}))
+  for(const lang of ["zh","en"]){
+    const p=new mod.exports()
+    p.guideLang=lang
+    const example=spaceExample(lang,true)
+    const files=new Map([[example.name+".md",{extension:"md",text:"Personal notes"}],
+      [example.name+" 2.md",{extension:"md",text:example.text}]])
+    const opened=[]
+    p.app={vault:{
+      getAbstractFileByPath:path=>files.get(path),
+      cachedRead:async file=>file.text,
+      create:async(path,text)=>{const file={extension:"md",text};files.set(path,file);return file}
+    },workspace:{getLeavesOfType:()=>[],getLeaf:()=>({openFile:file=>opened.push(file)})}}
+    await p.openSpaceDemo()
+    assert.equal(opened[0],files.get(example.name+" 2.md"))
+    assert.equal(files.size,2)
+    opened[0].text+="\nMy edits"
+    await p.openSpaceDemo()
+    assert.equal(files.size,3)
+    assert.equal(opened[1].text,spaceExample(lang).text)
+    assert.equal(files.get(example.name+".md").text,"Personal notes")
+    assert.match(opened[0].text,/My edits$/)
+  }
+})
