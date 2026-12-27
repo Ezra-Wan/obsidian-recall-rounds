@@ -941,11 +941,25 @@ async function openHotkeyPane(app,query){
  }catch{return false}
 }
 // Language is a device preference. Switching it must not commit vault edits.
+function choiceKeys(group){
+ group.onkeydown=e=>{
+  const buttons=Array.from(group.children)
+  const i=buttons.indexOf(e.target)
+  if(i<0)return
+  const next=adjacentChoice(e,i,buttons.length,true)
+  if(next==null||next===i)return
+  const b=buttons[next]
+  b.click()
+  // A language change may have rebuilt the entire settings section.
+  if(b.isConnected)b.focus({preventScroll:true})
+ }
+}
 function languagePicker(parent,plugin,t){
  const row=preferenceRow(parent,t("界面语言","Language"))
- const group=el(row,"xr-h-langs",null,"span")
+ const group=el(row,"xr-h-langs sv-pref-choices",null,"span")
  group.setAttribute("role","group")
  group.setAttribute("aria-label",t("界面语言","Language"))
+ choiceKeys(group)
  for(const [mode,label] of [["auto",t("自动","Auto")],["zh","中文"],["en","English"]]){
   const button=keyboardButton(group,"xr-h-lang",label,()=>{
    if(plugin.guideMode===mode)return
@@ -963,15 +977,15 @@ function languagePicker(parent,plugin,t){
 }
 function hotkeySettings(parent,tab,t){
  const plugin=tab.p
- const section=el(parent,"xr-h-config",null,"section")
- const row=el(section,"xr-h-action")
  const label=t("自定义快捷键","Customize hotkeys")
- el(row,"xr-pref-label",label,"span")
+ const section=preferenceRow(parent,label)
+ section.classList.add("xr-h-config")
+ const row=el(section,"xr-h-action")
  const command=el(row,"dropdown",null,"select")
  command.setAttribute("aria-label",label)
  for(const [index,cmd] of guideCommands.entries())el(command,"",t(cmd.name,cmd.en),"option").value=String(index)
  command.selectedIndex=tab.hotkeyIndex||0
- const assigned=el(row,"xr-h-assigned")
+ const assigned=el(section.parentElement.querySelector(".xr-pref-label"),"xr-h-assigned sv-pref-help",null,"span")
  assigned.setAttribute("aria-live","polite")
  const selected=()=>guideCommands[command.selectedIndex]
  const query=()=>t(selected().name,selected().en)
@@ -988,7 +1002,7 @@ function hotkeySettings(parent,tab,t){
  })
  go.title=t("在 Obsidian 快捷键设置中修改","Configure in Obsidian’s hotkey settings")
  go.setAttribute("aria-label",go.title)
- const manual=el(section,"xr-h-copy")
+ const manual=el(section,"xr-h-copy sv-pref-help")
  manual.hidden=typeof plugin.app.setting?.openTabById==="function"
  go.hidden=!manual.hidden
  let bindings
@@ -1016,15 +1030,16 @@ function hotkeySettings(parent,tab,t){
 // Each section owns a draft. Only a validated Save applies it to this vault.
 const preferenceSections=[]
 function preferenceHeader(root,title,resetClass,reset,translate){
- const head=el(root,"xr-pref-head")
+ const head=el(root,"xr-pref-head sv-group-head")
  el(head,"",title,"h3")
- const button=keyboardButton(head,"xr-pref-reset "+resetClass,translate("恢复默认","Reset"),reset)
+ const button=keyboardButton(head,"xr-pref-reset sv-text-button "+resetClass,translate("恢复默认","Reset"),reset)
  button.setAttribute("aria-label",title+" · "+button.textContent)
+ return head
 }
 function preferenceRow(root,title){
- const row=el(root,"xr-pref-row")
- el(row,"xr-pref-label",title,"span")
- return el(row,"xr-pref-control")
+ const row=el(root,"xr-pref-row sv-pref-line")
+ el(row,"xr-pref-label sv-pref-name",title,"span")
+ return el(row,"xr-pref-control sv-pref-control")
 }
 preferenceSections.push({
  order:10,css:"xr-match-prefs",
@@ -1034,7 +1049,7 @@ preferenceSections.push({
   let draft=initial,timer,pending=false,approvalVersion
   const changed=()=>JSON.stringify(initial)!==JSON.stringify(draft)
   const valid=()=>!pending&&!!(draft.levels.length||draft.prefixes.length)&&(warning.hidden||confirm.checked)
-  preferenceHeader(root,t("题目识别","Question matching"),"xr-match-reset",()=>load(matchingRules()),t)
+  const head=preferenceHeader(root,t("题目识别","Question matching"),"xr-match-reset",()=>load(matchingRules()),t)
   if(p.s.pendingRules){
    const review=keyboardButton(root,"xr-pending-hint",t("上一次规则更改尚未确认，点击查看","Review your previous change before editing the rules again"),()=>{
     p.settingsTab.keepDraft=true
@@ -1060,7 +1075,9 @@ preferenceSections.push({
    b.setAttribute("aria-label",b.title)
    return b
   })
-  const prefixes=el(preferenceRow(root,line),"xr-prefixes",null,"input")
+  const field=preferenceRow(root,line)
+  field.classList.add("xr-prefix-control")
+  const prefixes=el(field,"xr-prefixes",null,"input")
   if(p.s.pendingRules){
    prefixes.disabled=true
    for(const button of buttons)button.disabled=true
@@ -1069,11 +1086,11 @@ preferenceSections.push({
   prefixes.spellcheck=false
   prefixes.setAttribute("aria-label",line)
   prefixes.placeholder=t("例  Q：, Q:, 问：","e.g. Q:, Q：, Question:")
-  const note=el(root,"xr-match-note")
   const hint=t("用逗号分隔，留空关闭前缀匹配","Comma-separated. Leave blank to disable.")
-  el(note,"xr-match-hint",hint,"span")
+  el(field,"xr-match-hint sv-pref-help",hint,"span")
   prefixes.title=hint
-  const count=el(note,"xr-match-count",null,"span")
+  const count=el(head,"xr-match-count sv-pref-total",null,"span")
+  head.insertBefore(count,head.querySelector(".xr-pref-reset"))
   count.setAttribute("aria-live","polite")
   const warning=el(root,"xr-match-warning",null,"label")
   const confirm=el(warning,"xr-conflict-confirm",null,"input")
@@ -1090,7 +1107,7 @@ preferenceSections.push({
    if(empty)count.textContent=t("请至少保留一种规则","Choose at least one rule")
    else{
     const {total,conflicts,newConflicts}=p.previewMatching(draft,form.scope())
-    count.textContent=t("应背 "+total+" 题",total+" to review")+(conflicts?t(" · 重复 "+conflicts," · "+conflicts+" duplicates"):"")
+    count.textContent=t(total+" 题",total+" to review")+(conflicts?t(" · 重复 "+conflicts," · "+conflicts+" duplicates"):"")
     if(newConflicts){
      if(approvalVersion!==p.version)confirm.checked=false
      approvalVersion=p.version
@@ -1168,11 +1185,12 @@ preferenceSections.push({
  build(root,p,t,validate,saved){
   const original=checkmarkLook(p.s.options.appearance)
   let draft=checkmarkLook(saved?.draft||original),round=saved?.round??3
-  preferenceHeader(root,t("打卡外观","Checkmarks"),"xr-look-reset",()=>{
+  const head=preferenceHeader(root,t("打卡外观","Checkmarks"),"xr-look-reset",()=>{
    draft=checkmarkLook(lookDefaults)
    render()
   },t)
-  const example=el(root,"xr-appearance-sample")
+  const example=el(head,"xr-appearance-sample")
+  head.insertBefore(example,head.querySelector(".xr-pref-reset"))
   example.setAttribute("role","group")
   example.setAttribute("aria-label",t("打卡外观示例","Checkmark sample"))
   const sample=el(example,"xr-ctrl",null,"span")
@@ -1193,7 +1211,10 @@ preferenceSections.push({
   const amount=el(slideRow,"xr-size-value",null,"output")
   slider.oninput=()=>{draft.size=Number(slider.value);render()}
   const shapes=preferenceRow(root,t("样式","Style"))
-  shapes.classList.add("xr-shapes")
+  shapes.classList.add("xr-shapes","sv-pref-choices")
+  shapes.setAttribute("role","group")
+  shapes.setAttribute("aria-label",t("打卡样式","Checkmark style"))
+  choiceKeys(shapes)
   const shapeButtons=[["square",t("方形","Square")],["circle",t("圆形","Circle")],["tick",t("仅对勾","Tick only")]].map(([shape,label])=>{
    const control=keyboardButton(shapes,"xr-choice xr-shape",label,()=>{draft.shape=shape;render()})
    control.dataset.shape=shape
@@ -1251,8 +1272,8 @@ preferenceSections.push({
    input.classList.add(cls)
    return input
   }
-  const sections=text(t("跳过的小节","Skipped sections"),"xr-omit-sections",t("小节标题，用逗号分隔","Section headings, separated by commas"))
-  const files=text(t("忽略的文件名关键词","Ignore filenames containing"),"xr-omit-files",t("关键词，用逗号分隔","Keywords, separated by commas"))
+  const sections=text(t("跳过小节","Skipped sections"),"xr-omit-sections",t("小节标题，用逗号分隔","Section headings, separated by commas"))
+  const files=text(t("忽略文件","Ignored files"),"xr-omit-files",t("文件名关键词，用逗号分隔","Filename keywords, separated by commas"))
   const values=()=>({autoGroup:Number(def.value),omitSections:sections.value.trim(),omitFiles:files.value.trim()})
   const changed=()=>Object.entries(values()).some(([key,value])=>initial[key]!==value)
   form.scope=values
@@ -1313,31 +1334,12 @@ class Options{
   root.replaceChildren()
   const page=this.page=el(root,"xr-prefs xr-settings-page")
   page.lang=p.guideLang
-  if(!this.look){
-  const head=el(page,"xr-settings-head")
-  el(head,"",t("背诵设置","Review settings"),"h2")
-  const example=keyboardButton(head,"xr-space-open",t("操作速查","Quick guide"),async()=>{
-   example.disabled=true
-   this.keepDraft=true
-   const file=await p.showSpaceDemo()
-   const settings=p.app.setting
-   if(file&&this.page===page&&settings?.activeTab===this.ownerTab)settings.close?.()
-   else this.keepDraft=false
-   example.disabled=false
-  })
-  example.title=t("打开太空示例。首次打开会在当前库创建示例笔记。","Open the Space example. The first visit creates a note in this vault.")
-  }
   const body=el(page,"xr-pref-body")
-  if(!this.look){
-  const device=el(body,"xr-pref-section xr-device-prefs",null,"section")
-  languagePicker(device,p,t)
-  hotkeySettings(device,this,t)
-  }
   const footer=el(page,"xr-pref-foot")
   const message=el(footer,"xr-pref-message",null,"span")
   message.setAttribute("role","status")
   keyboardButton(footer,"xr-prefs-cancel",t("取消","Cancel"),()=>this.render())
-  const save=keyboardButton(footer,"xr-prefs-save mod-cta",t("保存","Save"),()=>this.submit())
+  const save=keyboardButton(footer,"xr-prefs-save mod-cta",this.look?t("保存打卡外观","Save checkmarks"):t("保存","Save"),()=>this.submit())
   const parts=this.parts=[]
   const validate=()=>{
    const dirty=parts.some(part=>part.changed())
@@ -1345,7 +1347,7 @@ class Options{
    save.disabled=!!this.busy||!dirty||parts.some(part=>!part.valid())
    page.inert=!!this.busy
    message.classList.remove("xr-pref-error")
-   message.textContent=this.busy?t("正在保存…","Saving…"):t("有未保存的修改","Unsaved changes")
+   message.textContent=this.busy?t("正在保存…","Saving…"):t("未保存","Unsaved")
   }
   this.validate=validate
   this.saveButton=save
@@ -1353,8 +1355,25 @@ class Options{
   const form={}
   for(const section of [...preferenceSections].sort((a,b)=>a.order-b.order)){
    if((section.css==="xr-look-prefs")!==this.look)continue
-   const host=el(body,"xr-pref-section "+section.css,null,"section")
+   const host=el(body,"xr-pref-section sv-pref-section "+section.css,null,"section")
    parts.push(section.build(host,p,t,validate,snapshot?.[parts.length],form))
+  }
+  if(!this.look){
+   const device=el(body,"xr-pref-section sv-pref-section xr-device-prefs",null,"section")
+   const head=el(device,"sv-group-head")
+   el(head,"",t("通用","General"),"h3")
+   const example=keyboardButton(head,"xr-space-open sv-text-button",t("操作速查","Quick guide"),async()=>{
+    example.disabled=true
+    this.keepDraft=true
+    const file=await p.showSpaceDemo()
+    const settings=p.app.setting
+    if(file&&this.page===page&&settings?.activeTab===this.ownerTab)settings.close?.()
+    else this.keepDraft=false
+    example.disabled=false
+   })
+   example.title=t("打开太空示例。首次打开会在当前库创建示例笔记。","Open the Space example. The first visit creates a note in this vault.")
+   languagePicker(device,p,t)
+   hotkeySettings(device,this,t)
   }
   validate()
   root.scrollTop=top
@@ -2775,10 +2794,14 @@ function studySurface(plugin,api,primary){
   let color=/^#[0-9a-f]{6}$/i.test(appearance.color)?appearance.color:null;
   function decorate(node){
     if(!node)return;
-    const state=node.classList?.contains?.('sv-preview')||showing();
+    const sample=node.classList?.contains?.('sv-preview');
+    const state=sample||showing();
+    if(sample)node.setAttribute('aria-hidden','true');
+    else{
+      node.setAttribute('aria-label',state?t('收起 Learn','Hide Learn'):t('打开 Learn','Open Learn'));
+      node.title=state?t('收起 Learn','Hide Learn'):t('打开 Learn','Open Learn');
+    }
     node.setAttribute('aria-expanded',String(state));
-    node.setAttribute('aria-label',state?t('收起 Learn','Hide Learn'):t('打开 Learn','Open Learn'));
-    node.title=state?t('收起 Learn','Hide Learn'):t('打开 Learn','Open Learn');
     node.style?.setProperty?.('--sv-icon-size',size+'px');
     if(color){
       const [r,g,b]=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255).map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4);
@@ -2803,30 +2826,49 @@ function studySurface(plugin,api,primary){
       decorate(alternative);
     }else{alternative?.remove();alternative=null}
   }
-  function lookSettings(root){
-    const box=elem(root,'section','sv-look');
-    const head=elem(box,'div','sv-pref-line');
-    elem(head,'h3','',t('Learn 按钮','Learn button'));
-    const row=elem(box,'div','sv-pref-line');
-    const preview=elem(row,'div','sv-launcher sv-preview');
-    setIcon?.(preview,launcherIcon);elem(preview,'span','sv-launcher-text',title());
-    const sizes=elem(row,'div','sv-segments');
-    const buttons=[[16,t('小','S')],[19,t('中','M')],[22,t('大','L')]].map(([n,name])=>
-      [n,button(sizes,'sv-segment',name,()=>{size=n;apply(true)})]);
-    const field=elem(row,'label','sv-color',t('颜色','Color'));
-    const input=elem(field,'input','');input.type='color';input.setAttribute('aria-label',t('按钮颜色','Button color'));
-    const apply=save=>{
-      for(const [n,b] of buttons)b.setAttribute('aria-pressed',String(size===n));
-      input.value=color||'#8564ed';
-      decorate(preview);launcher();
-      changedSize();if(save)pref('look',{size,color,fontSize});
+  // The provider that offers a language preference can load before or after us.
+  const settingsLanguage=()=>ordered().find(p=>p.language)?.language()||'zh';
+  function lookSettings(root,t){
+    const box=elem(root,'section','sv-look sv-pref-section');
+    const head=elem(box,'div','sv-group-head');
+    const name=t('学习面板','Learn panel');
+    elem(head,'h3','',name);
+    const preview=elem(head,'div','sv-launcher sv-preview');
+    setIcon?.(preview,launcherIcon);
+    const row=label=>{
+      const line=elem(box,'div','sv-pref-line');
+      elem(line,'span','sv-pref-name',label);
+      return elem(line,'div','sv-pref-control');
     };
-    const font=elem(box,'label','sv-pref-line',t('面板字号','Panel font size'));
-    const select=elem(font,'select','dropdown');
-    for(const n of [13,14,15,16])elem(select,'option','',n+' px').value=String(n);
-    select.value=String(fontSize);
-    select.onchange=()=>{fontSize=Number(select.value);apply(true)};
-    button(head,'sv-text-button',t('恢复默认','Reset'),()=>{color=null;size=19;fontSize=14;select.value='14';apply(true)});
+    const iconLabel=t('按钮大小','Button size');
+    const sizes=preferenceChoices(row(iconLabel),iconLabel,
+      [[16,t('小','S')],[19,t('中','M')],[22,t('大','L')]],size,n=>{size=n;apply(true)});
+    const colorLabel=t('按钮底色','Button color');
+    const colorRow=row(colorLabel);
+    const field=elem(colorRow,'label','sv-color');
+    const input=elem(field,'input','');input.type='color';input.setAttribute('aria-label',colorLabel);
+    const colorName=elem(field,'span','sv-color-name');
+    const useTheme=button(colorRow,'sv-text-button sv-use-theme',t('跟随主题','Use theme color'),()=>{
+      color=null;apply(true);
+    });
+    const fontLabel=t('面板字号','Panel font size');
+    const fonts=preferenceChoices(row(fontLabel),fontLabel,
+      [13,14,15,16].map(n=>[n,n+' px']),fontSize,n=>{fontSize=n;apply(true)});
+    const apply=save=>{
+      sizes(size);fonts(fontSize);
+      decorate(preview);
+      const rgb=preview.ownerDocument.defaultView?.getComputedStyle?.(preview)?.backgroundColor?.match(/\d+/g);
+      const theme=rgb?.length>=3?'#'+rgb.slice(0,3).map(v=>Number(v).toString(16).padStart(2,'0')).join(''):'#8564ed';
+      input.value=color||theme;
+      colorName.textContent=color?color.toUpperCase():t('跟随主题','Theme color');
+      useTheme.hidden=!color;
+      launcher();changedSize();
+      if(save)pref('look',{size,color,fontSize});
+    };
+    const reset=button(head,'sv-text-button sv-pref-reset',t('恢复默认','Reset'),()=>{
+      color=null;size=19;fontSize=14;apply(true);
+    });
+    reset.setAttribute('aria-label',name+' · '+reset.textContent);
     input.oninput=()=>{color=input.value;apply(false)};
     input.onchange=()=>{color=input.value;apply(true)};
     apply(false);
@@ -2969,29 +3011,54 @@ function studySurface(plugin,api,primary){
           this.layout=elem(this.containerEl,'div','sv-prefs');
           const top=elem(this.layout,'div','sv-pref-head');
           elem(top,'h2','',title());
-          this.nav=elem(top,'div','sv-segments');
-          this.nav.setAttribute('role','group');this.nav.setAttribute('aria-label',title());
+          this.nav=elem(top,'div','sv-segments sv-pref-tabs');
+          this.nav.setAttribute('role','tablist');this.nav.setAttribute('aria-label',title());
+          this.nav.onkeydown=e=>{
+            const ids=[...this.triggers.keys()],i=ids.indexOf(this.page);
+            const next=adjacentChoice(e,i,ids.length);
+            if(next==null)return;
+            this.select(ids[next]);
+            this.triggers.get(this.page).focus({preventScroll:true});
+          };
           this.look=elem(this.layout,'div','sv-page sv-appearance');
-          lookSettings(this.look);
+          this.sharedLook=elem(this.look,'div','sv-appearance-common');
+          this.locale=null;
           this.pages.set('look',this.look);
         }
         this.reconcile();
       }
       reconcile(){
         if(!this.layout)return;
-        for(const [p,x] of this.mounted)if(parts.get(p.id)!==p){
+        const locale=settingsLanguage(),changed=this.locale!==locale;
+        const text=(zh,en)=>locale==='en'?en:zh;
+        if(changed){
+          this.locale=locale;
+          this.layout.lang=locale;
+          this.sharedLook.replaceChildren();
+          lookSettings(this.sharedLook,text);
+        }
+        // Only redraw live preferences. A participant with a pending form keeps its draft.
+        for(const [p,x] of this.mounted)if(parts.get(p.id)!==p||(changed&&p.livePreferences)){
           x.release?.();x.node.remove();x.look.remove();this.mounted.delete(p);this.pages.delete(p.id);
         }
         for(const p of ordered())if(!this.mounted.has(p)){
           const node=elem(this.layout,'div','sv-page sv-options-'+p.id);
           const look=elem(this.look,'div','sv-appearance-'+p.id);
           this.pages.set(p.id,node);
-          this.mounted.set(p,{node,look,release:p.preferences(node,look,this)});
+          this.mounted.set(p,{node,look,release:p.preferences(node,look,this,text)});
         }
         this.nav.replaceChildren();
         this.triggers=new Map();
-        for(const [id,label] of [...ordered().map(p=>[p.id,p.name()]),['look',t('个性化','Appearance')]]){
-          this.triggers.set(id,button(this.nav,'sv-segment',label,()=>this.select(id)));
+        for(const [id,label] of [...ordered().map(p=>[p.id,p.name(text)]),['look',text('个性化','Appearance')]]){
+          const trigger=button(this.nav,'sv-segment',label,()=>this.select(id));
+          const panel=this.pages.get(id);
+          trigger.id='sv-pref-tab-'+id;trigger.title='';
+          panel.id='sv-pref-panel-'+id;
+          trigger.setAttribute('role','tab');
+          trigger.setAttribute('aria-controls',panel.id);
+          panel.setAttribute('role','tabpanel');
+          panel.setAttribute('aria-labelledby',trigger.id);
+          this.triggers.set(id,trigger);
         }
         this.select(this.request||this.page||ordered()[0]?.id);
         this.request=null;
@@ -2999,7 +3066,10 @@ function studySurface(plugin,api,primary){
       select(id){
         this.page=this.pages.has(id)?id:ordered()[0]?.id||'look';
         for(const [key,node] of this.pages)node.hidden=key!==this.page;
-        for(const [key,b] of this.triggers)b.setAttribute('aria-pressed',String(key===this.page));
+        for(const [key,b] of this.triggers){
+          b.setAttribute('aria-selected',String(key===this.page));
+          b.tabIndex=key===this.page?0:-1;
+        }
         this.containerEl.scrollTop=0;
       }
       hide(){
@@ -3030,6 +3100,11 @@ function studySurface(plugin,api,primary){
   function sync(){
     if(dead)return;
     launcher();
+    if(tab?.layout&&tab.locale!==settingsLanguage()){
+      const y=tab.containerEl.scrollTop;
+      tab.reconcile();
+      tab.containerEl.scrollTop=y;
+    }
     const now=primary.visible();
     if(now!==requested){requested=now;schedule(null,now)}
   }
@@ -3062,6 +3137,52 @@ function studySurface(plugin,api,primary){
       mark.release?.();
     }
   };
+}
+
+// Keyboard navigation is scoped to the focused tab strip or single-choice field.
+function adjacentChoice(e,index,total,allowVertical=false){
+  if(!total||e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return;
+  const horizontal=e.key==='ArrowLeft'||e.key==='ArrowRight';
+  const vertical=allowVertical&&(e.key==='ArrowUp'||e.key==='ArrowDown');
+  if(!horizontal&&!vertical&&e.key!=='Home'&&e.key!=='End')return;
+  e.preventDefault();e.stopPropagation();
+  if(e.key==='Home')return 0;
+  if(e.key==='End')return total-1;
+  const step=e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:1;
+  return (index+total+step)%total;
+}
+function preferenceChoices(parent,label,items,value,onChange){
+  const root=parent.ownerDocument.createElement('div');
+  root.className='sv-pref-choices';
+  root.setAttribute('role','radiogroup');root.setAttribute('aria-label',label);
+  parent.appendChild(root);
+  const controls=items.map(([id,name])=>{
+    const b=root.ownerDocument.createElement('button');
+    b.type='button';b.textContent=name;
+    b.setAttribute('role','radio');
+    b.onclick=()=>choose(id);
+    root.appendChild(b);return b;
+  });
+  function update(next){
+    value=next;
+    controls.forEach((b,i)=>{
+      const active=items[i][0]===value;
+      b.setAttribute('aria-checked',String(active));b.tabIndex=active?0:-1;
+    });
+  }
+  function choose(next){
+    if(next===value)return;
+    update(next);onChange(next);
+  }
+  root.onkeydown=e=>{
+    const i=controls.indexOf(e.target);
+    if(i<0)return;
+    const next=adjacentChoice(e,i,items.length,true);
+    if(next==null)return;
+    choose(items[next][0]);controls[next].focus();
+  };
+  update(value);
+  return update;
 }
 
 // Implemented locally in both packages so either may be installed on its own.
@@ -3137,5 +3258,5 @@ function studyTools(root,icons){
     return track;
   }
   const operations=track=>el(track.parentElement.parentElement,'sv-ops');
-  return {el,icon,button,symbol,section,progress,operations};
+  return {el,icon,button,symbol,section,progress,operations,choices:preferenceChoices};
 }
