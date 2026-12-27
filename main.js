@@ -2375,8 +2375,7 @@ module.exports=class Study extends Plugin{
    }
    return
   }
-  const head=ui.section(caption)
-  ui.symbol(head,"sliders-horizontal",t("背诵设置","Review settings"),()=>this.openPreferences(),"sv-config")
+  const head=ui.section(caption,"book-open")
   createButton(head)
   if(!selected)return
   const cs=this.items.filter(c=>c.members.includes(selected.id))
