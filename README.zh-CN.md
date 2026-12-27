@@ -2,9 +2,11 @@
 
 Obsidian 背题插件。对照原笔记背简答题和论述题，分组打卡，随机抽背。
 
+当前分支是开发中的源码。下方的 3.3.0 安装包保留原有功能。若要与 [Quiz Rounds · 刷选择题](https://github.com/Ezra-Wan/obsidian-quiz-rounds) 共用 Learn 面板，请使用本分支的 `main.js`、`manifest.json` 和 `styles.css`。
+
 按 `Ctrl + P` 搜 `Learn`，执行「Learn · 打开学习面板」。面板已打开时会唤回原窗口。单独启用时标题为 `Recall`，同时启用 Quiz Rounds 时为 `Quiz & Recall`。插件 ID 和安装目录仍是 `xigai-mirror`，保留原有分组和打卡记录。
 
-[English](README.md) · [下载桌面版 3.3.0](https://github.com/Ezra-Wan/obsidian-question-review/releases/download/3.3.0/obsidian-question-review-3.3.0.zip) · [更新记录](CHANGELOG.md)
+[English](README.md) · [下载桌面版 3.3.0](https://github.com/Ezra-Wan/obsidian-recall-rounds/releases/download/3.3.0/obsidian-question-review-3.3.0.zip) · [更新记录](CHANGELOG.md)
 
 把笔记里一道题的答案折起来，试着从头讲一遍。讲到一半卡住了，就展开看一眼，等会儿再回来。背完了，在题目末尾打个勾。
 
@@ -71,7 +73,7 @@ Q：太阳系中哪颗行星公转一周用时最短？
 
 适用于 **Obsidian 桌面版 1.7.2 及以上版本**。
 
-1. 下载 [3.3.0 安装包](https://github.com/Ezra-Wan/obsidian-question-review/releases/download/3.3.0/obsidian-question-review-3.3.0.zip)，解压后把 `xigai-mirror` 文件夹放到当前库的 `.obsidian/plugins/` 下。
+1. 下载 [3.3.0 安装包](https://github.com/Ezra-Wan/obsidian-recall-rounds/releases/download/3.3.0/obsidian-question-review-3.3.0.zip)，解压后把 `xigai-mirror` 文件夹放到当前库的 `.obsidian/plugins/` 下。
 2. 确认 `main.js`、`manifest.json` 和 `styles.css` 都直接放在 `.obsidian/plugins/xigai-mirror/` 里。
 3. 重新加载 Obsidian，在「设置 → 第三方插件」里启用 **Recall Rounds · 背大题**。界面默认跟随 Obsidian，也可以在「背诵设置」里切换中文和英文。
 
@@ -85,7 +87,7 @@ Q：太阳系中哪颗行星公转一周用时最短？
 - **同一小节里有两道同名题**　两题仍计入总数，暂时不能打卡。点警告图标能找到另一道。直接编辑笔记造成重名时，冲突题以前的勾和单题免背设置会清空。如果重名是改识别规则造成的，确认保留前还可以恢复原规则。
 - **删除背诵组**　默认保留打卡记录。勾选「同时永久清除」后，只删除本组独有笔记的打卡记录。其他组还在用的笔记、笔记原文和免背设置都会保留。
 
-遇到问题时，欢迎[提交反馈](https://github.com/Ezra-Wan/obsidian-question-review/issues)。写上 Obsidian 版本、操作步骤和一小段能复现问题的自编例子就够了。`data.json` 里可能有笔记路径、标题和题干，请不要把它或整个库贴到公开页面。
+遇到问题时，欢迎[提交反馈](https://github.com/Ezra-Wan/obsidian-recall-rounds/issues)。写上 Obsidian 版本、操作步骤和一小段能复现问题的自编例子就够了。`data.json` 里可能有笔记路径、标题和题干，请不要把它或整个库贴到公开页面。
 
 ## 开发
 

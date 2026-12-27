@@ -2,9 +2,11 @@
 
 Obsidian 背题插件。对照原笔记背简答题和论述题，分组打卡，随机抽背。
 
+This branch contains unreleased code. The 3.3.0 download below predates the shared Learn panel. To use the panel with [Quiz Rounds](https://github.com/Ezra-Wan/obsidian-quiz-rounds), install `main.js`, `manifest.json` and `styles.css` from this branch.
+
 Search for **Learn** in the command palette to open the study panel or bring it back into view. The panel title is **Recall** or **Quiz & Recall** when both plugins are enabled. Click the list and pencil to manage a group or the shuffle icon to review. Hover over the progress bar or count to see the percentage. Existing progress stays in `xigai-mirror`.
 
-[简体中文 · 背大题](README.zh-CN.md) · [Download for desktop](https://github.com/Ezra-Wan/obsidian-question-review/releases/download/3.3.0/obsidian-question-review-3.3.0.zip) · [Release notes](https://github.com/Ezra-Wan/obsidian-question-review/releases/tag/3.3.0)
+[简体中文 · 背大题](README.zh-CN.md) · [Download for desktop](https://github.com/Ezra-Wan/obsidian-recall-rounds/releases/download/3.3.0/obsidian-question-review-3.3.0.zip) · [Release notes](https://github.com/Ezra-Wan/obsidian-recall-rounds/releases/tag/3.3.0)
 
 Fold the answer under a heading, say it from memory, then open it to see what you missed. **Recall Rounds adds three small checkboxes to each question in your Obsidian notes.** The first checkmark tells you which questions you’ve covered. The other two show how often you’ve come back to them.
 
@@ -70,7 +72,7 @@ Mercury.
 
 Requires **Obsidian desktop 1.7.2 or later**.
 
-1. Download the [3.3.0 ZIP](https://github.com/Ezra-Wan/obsidian-question-review/releases/download/3.3.0/obsidian-question-review-3.3.0.zip). Extract it and put the `xigai-mirror` folder in `.obsidian/plugins/` inside your vault.
+1. Download the [3.3.0 ZIP](https://github.com/Ezra-Wan/obsidian-recall-rounds/releases/download/3.3.0/obsidian-question-review-3.3.0.zip). Extract it and put the `xigai-mirror` folder in `.obsidian/plugins/` inside your vault.
 2. Check that `main.js`, `manifest.json`, and `styles.css` are directly inside `.obsidian/plugins/xigai-mirror/`.
 3. Reload Obsidian and enable **Recall Rounds · 背大题** under **Settings → Community plugins**. The interface follows Obsidian’s language by default. English and Simplified Chinese are available.
 
@@ -84,7 +86,7 @@ Checks live in `.obsidian/plugins/xigai-mirror/data.json`. Checking a box leaves
 - **Duplicates** in the same section get a warning instead of boxes. Click the warning to find the other copy. They still count toward the total. Direct edits that create a conflict clear the affected checks and individual skips. For conflicts introduced by a rule change, you can restore the previous rules before confirming.
 - **Deleting a group** keeps progress by default. You can also erase the checks for notes used only by that group. Notes shared with other groups keep their checks. The notes themselves and skip preferences are preserved.
 
-If something goes wrong, [open an issue](https://github.com/Ezra-Wan/obsidian-question-review/issues) with a short invented example, your Obsidian version, and what you expected to happen. Please keep your vault and `data.json` private. They can contain paths, headings, and question text.
+If something goes wrong, [open an issue](https://github.com/Ezra-Wan/obsidian-recall-rounds/issues) with a short invented example, your Obsidian version, and what you expected to happen. Please keep your vault and `data.json` private. They can contain paths, headings, and question text.
 
 ## Development
 
