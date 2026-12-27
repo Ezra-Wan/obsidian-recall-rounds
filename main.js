@@ -33,9 +33,62 @@ const canon=(s,prefix="Q：")=>{
 // One in-memory revision per document, exclusively to reject obsolete UI actions.
 // Identity and persistent data never depend on the answer or a line number.
 const revision=text=>text.includes("\r")?text.replace(/\r\n/g,"\n"):text
+// A paired quiz block belongs to the choice exercise. Keep original line
+// numbers, including when the metadata cache is not ready. No peer is needed.
+const quizBoundary=/^<!--\s*(\/?)\s*quiz\s*-->$/i
+function quizLineMask(text){
+ if(!/<!--[ \t]*\/?[ \t]*quiz[ \t]*-->/i.test(text))return null
+ const lines=text.split(/\r?\n/),ignore=new Uint8Array(lines.length)
+ let yaml=false,fence="",comment="",first=-1,depth=0
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i].trim().replace(/^(?:>\s*)+/,"")
+  if(!i&&line==="---")yaml=true
+  if(yaml){
+   if(i>0&&(line==="---"||line==="..."))yaml=false
+   ignore[i]=1;continue
+  }
+  if(fence){
+   if(line.length>=fence.length&&line.split("").every(c=>c===fence[0]))fence=""
+   ignore[i]=1;continue
+  }
+  if(comment){
+   if(line.includes(comment)&&!quizBoundary.test(line))comment=""
+   ignore[i]=1;continue
+  }
+  const code=/^(\x60{3,}|~{3,})/.exec(line)
+  if(code){fence=code[1];ignore[i]=1;continue}
+  const tag=quizBoundary.exec(line)
+  if(!tag){
+   const opening=line.startsWith("<!--")?"<!--":line.startsWith("%%")?"%%":""
+   if(opening){
+    const close=opening==="%%"?"%%":"-->"
+    if(!line.includes(close,opening.length))comment=close
+    ignore[i]=1
+   }
+   continue
+  }
+  ignore[i]=1
+  if(!tag[1]){
+   if(!depth)first=i
+   depth++
+  }else if(depth){
+   depth--
+   if(!depth)ignore.fill(1,first,i+1)
+  }
+ }
+ // An incomplete opener cannot claim all following long-answer notes.
+ return ignore
+}
 function headers(text,cache,options){
  const {prefixes}=matchingRules(options)
- const out=parseHeaders(text,cache,prefixes)
+ const parsed=parseHeaders(text,cache,prefixes)
+ const ignored=quizLineMask(text)
+ const out=ignored?parsed.filter(h=>!ignored[h.position.start.line]):parsed
+ // Reading view can render just one of two identical titles. Without a
+ // source line, ambiguous labels must never acquire another row's checkbox.
+ if(ignored&&out.length<parsed.length){
+  out.quizLabels=new Set(parsed.filter(h=>ignored[h.position.start.line]).map(h=>h.level+" "+tidy(h.heading)))
+ }
  out.rev=revision(text)
  out.prefixes=JSON.stringify(prefixes)
  // Retain only Markdown structure, so changed rules can rescan cached notes immediately.
@@ -256,7 +309,7 @@ function analyse(file,list,s,old=legacyByFile(s)){
    qs.push(row)
   }
  }
- return {id:path,path,entries,qs,def:members[0]||0,manual,members,blocked,rev:list.rev,dirty}
+ return {id:path,path,entries,qs,def:members[0]||0,manual,members,blocked,rev:list.rev,quizLabels:list.quizLabels,dirty}
 }
 // Isolate a Q line even when a soft line break shares its paragraph with the answer.
 function wrapPrompts(root,sources,prefixes,note){
@@ -288,6 +341,7 @@ function wrapPrompts(root,sources,prefixes,note){
    // Markdown renders Q\: and an inline code span as visible Q: text.
    // Only decorate lines that the source parser accepted.
    if(source&&source.rev===note.rev&&!promptLines.has(source.line+offset))continue
+   if(!source&&note.quizLabels?.has("0 "+tidy(row.map(n=>n.textContent).join(""))))continue
    const first=row.find(node=>node.textContent.trim())
    if(first?.nodeName==="CODE")continue
    const span=p.ownerDocument.createElement("span")
@@ -2450,7 +2504,7 @@ module.exports=class Study extends Plugin{
     const matches=c?.entries.filter(r=>r.title===title&&r.level===level)||[]
     const row=source?((!source.path||source.path===c?.path)&&(!source.rev||source.rev===c?.rev)
       ?matches.find(r=>r.line===source.line):null)
-      :(matches.length===groups.get(match)?matches[pos]:null)
+      :(!c?.quizLabels?.has(match)&&matches.length===groups.get(match)?matches[pos]:null)
     if(row)this.targets.set(h,{c,row})
     else this.targets.delete(h)
     const q=row?.key?row:null
@@ -2474,7 +2528,7 @@ module.exports=class Study extends Plugin{
     const title=node.querySelector(".tree-item-inner")?.textContent
     const possible=headings.filter(x=>x.title===tidy(title))
     const h=possible.length===1?possible[0]:titles.length===headings.length?headings[pos]:null
-    const count=c?.def&&h?.level===2&&tidy(title)===h.title?this.countSection(c,h):""
+    const count=c?.def&&h?.level===2&&!c.quizLabels?.has("2 "+h.title)&&tidy(title)===h.title?this.countSection(c,h):""
     sync(node,"xr-section-count",count||null,p=>{p.textContent=count})
    }
   }

@@ -177,3 +177,69 @@ test("a deferred background tab is loaded once before focusing its exact questio
   assert.deepEqual(opened,[["saved.md",1]])
   assert.equal(leaf.view.file,null)
 })
+
+const quizOpen='<!-- quiz -->', quizClose='<!-- /quiz -->'
+test("choice blocks cannot alter review counts, heading ancestry or random-review lines",async()=>{
+  const inside=[quizOpen,"## Hidden chapter","### Coincident","Q: Private example","---","### Quiz",quizClose]
+  const outside=["## Chapter","### Coincident","Q: Explain"]
+  const plain=await fixture({"A.md":outside.join("\n")})
+  const {p,qs,run,opened}=await fixture({"A.md":[...outside.slice(0,2),...inside,outside[2]].join("\r\n")})
+  assert.deepEqual(qs("A.md").map(q=>q.key),plain.qs("A.md").map(q=>q.key))
+  assert.deepEqual(qs("A.md").map(q=>q.line),[1,9])
+  assert.ok(qs("A.md").every(q=>!q.conflict))
+  assert.ok(p.idx.get("A.md").quizLabels.has("3 Coincident"))
+  p.s.marks[qs("A.md")[0].key]=2
+  assert.deepEqual(p.stats(p.items),{n:2,d:1,rounds:[1,1,0]})
+  assert.equal((await run()).line,9)
+  assert.deepEqual(opened,[["A.md",9]])
+})
+
+test("metadata and changed matching rules both respect independent quiz regions",async()=>{
+  const path="A.md"
+  const lines=["### Review",quizOpen,"### Choice","Q: Within","P: Within",quizClose,
+    "Q: Outside","<!--QUIZ-->","Q：选择题","<!-- /QUIZ -->","P: Outside"]
+  const {p,qs,vault}=await fixture({[path]:lines.join("\n")})
+  const at=line=>({start:{line},end:{line}})
+  const cache={
+    headings:[0,2].map(line=>({heading:lines[line].slice(4),level:3,position:at(line)})),
+    sections:[3,4,6,8,10].map(line=>({type:"paragraph",position:at(line)}))
+  }
+  p.app.metadataCache={getFileCache:f=>f===vault.getAbstractFileByPath(path)?cache:null}
+  p.raw.clear()
+  await p.loadNotes()
+  assert.deepEqual(qs(path).map(q=>q.line),[0,6])
+  p.s.options.matching={levels:[3],prefixes:["P:"]}
+  p.reindex()
+  assert.deepEqual(qs(path).map(q=>q.line),[0,10])
+  assert.equal(p.idx.get(path).rev,lines.join("\n"))
+})
+
+test("a marker shown as an example never hides the rest of a chapter",async()=>{
+  const ticks="\x60\x60\x60"
+  for(const [begin,finish] of [["---","---"],["~~~","~~~"],[ticks+"md",ticks],["%%","%%"],["<!--","-->"]]){
+    const {qs}=await fixture({"A.md":[begin,quizOpen,finish,"### Keep",quizClose,"Q: Next"].join("\n")})
+    assert.deepEqual(qs("A.md").map(q=>q.title),["Keep","Q: Next"])
+  }
+  for(const text of [quizOpen+"\n### Keep","An inline "+quizOpen+"\n### Keep\n"+quizClose]){
+    const {qs}=await fixture({"A.md":text})
+    assert.deepEqual(qs("A.md").map(q=>q.title),["Keep"])
+  }
+})
+
+test("marking a whole question as a quiz temporarily removes the controls only",async()=>{
+  const notes={"A.md":"### Keep\nAnswer\n### Move"}
+  const {p,qs}=await fixture(notes)
+  const before=qs("A.md").map(q=>q.key)
+  p.s.marks[before[0]]=1
+  p.s.marks[before[1]]=3
+  const history=structuredClone(p.s.marks)
+  const reload=async text=>{notes["A.md"]=text;p.raw.clear();await p.loadNotes()}
+  await reload(["### Keep","Answer",quizOpen,"### Move",quizClose].join("\n"))
+  assert.deepEqual(qs("A.md").map(q=>q.key),[before[0]])
+  assert.deepEqual(p.s.marks,history)
+  await reload("### Keep\nAnswer\n### Move")
+  assert.deepEqual(qs("A.md").map(q=>p.mark(q)),[1,3])
+  await reload([quizOpen,"### Keep","Answer","### Move",quizClose].join("\n"))
+  assert.deepEqual(p.items,[])
+  assert.deepEqual(p.s.marks,history)
+})

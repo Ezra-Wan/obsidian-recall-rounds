@@ -8,6 +8,10 @@ Fold the answer under a heading, say it from memory, then open it to see what yo
 
 You can go straight down the page or ask for a random question across several chapters. You decide when to review and when to check a box. There’s no daily queue.
 
+### Mixing review prompts and multiple-choice questions
+
+This development branch skips content enclosed by standalone `<!-- quiz -->` and `<!-- /quiz -->` lines. A note may contain several pairs. Separate choices into questions with `---` and keep the regions unnested. Headings in a quiz do not change the surrounding review section. The regions stay out of checkmarks, counts and random review even when the choice plugin is absent.
+
 ## Start with one note
 
 After [installing](#install-or-update), open the command palette and run **Quick guide · Open Space example**. This creates an editable note in your vault. Three of its five questions have boxes at first. The guide in the note shows how to pick up the other two.
