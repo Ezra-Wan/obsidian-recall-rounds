@@ -324,6 +324,11 @@ body .side-dock-actions .sv-launcher{order:-1;margin:0 auto 5px;max-width:100%}
 body .side-dock-actions .sv-launcher:hover,body button.sv-launcher:hover{filter:brightness(1.1)}
 .sv-launcher .sv-launcher-text{font:650 11px/1.2 var(--font-interface);letter-spacing:.01em;white-space:nowrap}
 .sv-launcher svg{width:var(--sv-icon-size,19px);height:var(--sv-icon-size,19px)}
+/* Use the two-tone mark on plain surfaces and the contrast ink on a filled button. */
+.sv-rounds-mark{color:#6c4bee;--sv-rounds-dot:#109c78}
+.theme-dark .sv-rounds-mark{color:#ae98ff;--sv-rounds-dot:#79e8bb}
+.sv-rounds-mark>circle{fill:var(--sv-rounds-dot)}
+.sv-launcher .sv-rounds-mark{color:inherit;--sv-rounds-dot:currentColor}
 body button.sv-launcher.sv-fallback{
   position:fixed;inset-inline-start:12px;bottom:48px;z-index:var(--layer-popover,30);
   flex-direction:row;width:auto;min-height:36px;gap:7px;padding:8px 13px;

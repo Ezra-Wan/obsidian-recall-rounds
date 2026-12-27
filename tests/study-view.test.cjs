@@ -9,8 +9,8 @@ compileFunction(readFileSync(require.resolve("../main.js"),"utf8"),["module","re
   return {Plugin:class {}}
 })
 
-function fixture(stored,peer,lang="zh"){
-  const p=new mod.exports(), workspace=new EventEmitter()
+function fixture(stored,peer,lang="zh",PluginClass=mod.exports){
+  const p=new PluginClass(), workspace=new EventEmitter()
   const commands=new Map(),writes=[],changes=[],presence=[]
   workspace.trigger=workspace.emit
   workspace.getLeavesOfType=()=>[]
@@ -31,13 +31,26 @@ function fixture(stored,peer,lang="zh"){
     document:doc,bar:doc.createElement(),guideLang:lang,guideBlocks:new Set(),idx:new Map(),
     obs:{disconnect(){},observe(){}},s:{marks:{a:2},options:{},decks:[]},
     registerEvent(){},addCommand(cmd){commands.set(cmd.id,cmd)},
-    addRibbonIcon(icon,label,onclick){const el=doc.createElement();el.onclick=onclick;this.launcher=el;return el}
+    addRibbonIcon(icon,label,onclick){const el=doc.createElement();el.icon=icon;el.onclick=onclick;this.launcher=el;return el}
   })
   p.registerStudyView()
   const button=p.launcher
   const toggle=()=>commands.get("toggle-study-view").callback()
   return {p,workspace,button,toggle,writes,changes,presence,commands}
 }
+
+test("Recall can register and release the top-left Rounds mark on its own",()=>{
+  const icons=new Map(),mod={exports:{}}
+  compileFunction(readFileSync(require.resolve("../main.js"),"utf8"),["module","require"])(mod,()=>({
+    Plugin:class {},addIcon:(id,svg)=>icons.set(id,svg),removeIcon:id=>icons.delete(id)
+  }))
+  const {p,button}=fixture(false,undefined,"zh",mod.exports)
+  assert.equal(button.icon,"rounds-learn-mark")
+  assert.ok(icons.get(button.icon).includes('cx="5.45" cy="5.4" r="1.64"'))
+  assert.ok(icons.get(button.icon).includes("M2.75 11.15 A9.3 9.3 0 1 0 11.33 2.72"))
+  p.onunload()
+  assert.equal(icons.size,0)
+})
 
 test("permanent ribbon button and command publish one boolean per toggle and preserve reviews",()=>{
   const {p,button,toggle,writes,changes,presence}=fixture()
