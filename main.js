@@ -817,8 +817,8 @@ function renderDemoGuide(root,plugin,exampleLang){
   "先看第一道题。题目末尾有三个方格，分别用来记录第一遍、第二遍和第三遍复习。题目旁的打卡会计入进度，只想练习的话，可以试试本段下方的三个方格。",
   "Take a look at the three boxes at the end of the first question. Each box represents one round of review. These marks count toward your progress. To practice without saving anything, try the boxes at the end of this section."))
  paragraph(review,t(
-  "点左侧「学习」，选择这篇笔记所在的背诵组。如果组里只有这三道题，第一次勾选题旁的方格时，进度会从 ",
-  "Click Study on the left and select this note’s group. If these are its only three questions, the first checkmark changes the group’s progress from "),
+  "点左侧 Learn，选择这篇笔记所在的背诵组。如果组里只有这三道题，第一次勾选题旁的方格时，进度会从 ",
+  "Click Learn on the left and select this note’s group. If these are its only three questions, the first checkmark changes the group’s progress from "),
   code("0/3"),t(" 变成 "," to "),code("1/3"),t("。","."))
  paragraph(review,t(
   "下次复习这道题时，勾选第二格。第三遍复习时，再勾选第三格。你会发现，虽然多了两个勾，已背题数却没变。",
@@ -848,8 +848,8 @@ function renderDemoGuide(root,plugin,exampleLang){
 
  const jump=topic("下一道背哪题？","What should I review next?")
  paragraph(jump,t(
-  "在学习区选择背诵组，点「随机抽背」就能从这一组抽一道题。想把所有组混在一起，打开命令面板，搜索「随机跳题」。同一篇笔记加进两个组，也只算一次。",
-  "In Study, select a group and click Random review to draw a question from it. To mix all your groups, run Jump to a random question from the command palette. A note in two groups still gets counted just once."))
+  "在 Learn 选择背诵组，点「随机抽背」就能从这一组抽一道题。想把所有组混在一起，打开命令面板，搜索「随机跳题」。同一篇笔记加进两个组，也只算一次。",
+  "In Learn, select a group and click Random review to draw a question from it. To mix all your groups, run Jump to a random question from the command palette. A note in two groups still gets counted just once."))
  paragraph(jump,t(
   "先抽还没打过勾的题。等每道题都背过一遍，抽到一勾题的机会比二勾题大。三勾题、免背题和重名冲突题都会跳过。跳转只带你找到题目，想好答案后再自己打勾。",
   "You’ll see questions with no checks first. Once you’ve covered them all, questions with one check come up more often than those with two. Questions with three checks, skipped questions and unresolved duplicates stay out of the draw. You decide when to add a checkmark."))
@@ -872,7 +872,7 @@ function renderDemoGuide(root,plugin,exampleLang){
   "。最后一道关于海王星的题目则用了四级标题（H4）。这两种写法都很常见，我们还需要告诉插件怎样识别它们。",
   ". The last question, about Neptune, is a level 4 heading (H4). Both are perfectly reasonable ways to write a question. We just haven’t told the plugin to recognize them yet."))
  const steps=el(match,"",null,"ol")
- item(steps,t("点击学习区右上的齿轮，选择「背诵」，打开","In Study, click the settings icon and select Review to open "),bold(t("背诵设置","Review settings")),t("。","."))
+ item(steps,t("点击 Learn 右上的齿轮，选择「背诵」，打开","In Learn, click the settings icon and select Review to open "),bold(t("背诵设置","Review settings")),t("。","."))
  item(steps,t("在「题目识别」中保留三级标题（H3），再选中四级标题（H4）。","Under Question matching, leave H3 selected and select H4 as well."))
  item(steps,t("在「行首前缀」末尾加一个逗号，再输入 ","In Line prefixes, add a comma after the last entry, then type "),code(prefix),t("。","."))
  item(steps,t("检查预览中的题数，点击","Check the preview, click "),bold(t("保存","Save")),t("，回到这篇笔记。",", and return to this note."))
@@ -901,8 +901,8 @@ function renderDemoGuide(root,plugin,exampleLang){
 
  const groups=topic("怎么安排自己的复习范围？","How do I choose what to review?")
  paragraph(groups,t(
-  "在学习区点击背诵组名，选择「新建组」，填好组名，勾选笔记后点击「创建」。要调整当前笔记的分组，点「本篇分组」，再点组名。一篇笔记可以加入多个组，打卡记录共用。",
-  "In Study, click the group name and choose New group, give the group a name, select your notes, and click Create. To add or remove the current note, click Group this note and choose a group. If a note belongs to several groups, your progress follows it across all of them."))
+  "在 Learn 点击背诵组名，选择「新建组」，填好组名，勾选笔记后点击「创建」。要调整当前笔记的分组，点「本篇分组」，再点组名。一篇笔记可以加入多个组，打卡记录共用。",
+  "In Learn, click the group name and choose New group, give the group a name, select your notes, and click Create. To add or remove the current note, click Group this note and choose a group. If a note belongs to several groups, your progress follows it across all of them."))
  paragraph(groups,t(
   "有些题暂时不用背？右键点击题目，选择「免背此题」。要跳过整节，右键点击二级标题，选择「本节全部免背」。想恢复逐题选择时，在同一处选「按条目管理」。",
   "If you don’t need to study a question, right-click it and choose Skip this question. To skip a whole section, right-click its level 2 heading and choose Skip this entire section. Choose Use question settings in the same menu to go back to deciding question by question."))
@@ -1496,7 +1496,7 @@ module.exports=class Study extends Plugin{
   })
   this.studyVisible=initial
   this.chosenDeck=getGuidePref(this,"selected-deck")
-  this.addCommand?.({id:"toggle-study-view",name:"切换学习区 / Toggle Study",callback:()=>this.toggleStudyView()})
+  this.addCommand?.({id:"toggle-study-view",name:"切换学习面板 / Toggle study panel",callback:()=>this.toggleStudyView()})
   this.registerEvent(w.on("study-view:change-v1",visible=>this.setStudyView(visible)))
   this.registerEvent(w.on("study-view:query-v1",reply=>{
    if(!this.dead&&typeof reply==="function")reply(this.studyVisible)
@@ -2571,7 +2571,7 @@ function studySurface(plugin,api,primary){
   const doc=w?.containerEl?.ownerDocument||globalThis.document;
   const t=(zh,en)=>primary.language?.()==='en'?en:zh;
   const ordered=()=>[...parts.values()].sort((a,b)=>a.order-b.order);
-  const title=()=>t('学习区','Study');
+  const title=()=> 'Learn';
   const changedSize=()=>{if(view?.contentEl)view.contentEl.style.setProperty('--sv-size',fontSize+'px')};
   let dead=false,ready=false,view=null,tab,operation=Promise.resolve(),closeTimer;
   let alternative=null,watch,requested=false;
@@ -2687,17 +2687,36 @@ function studySurface(plugin,api,primary){
       }
     }
     if(leaf.isDeferred&&leaf.loadIfDeferred)await leaf.loadIfDeferred();
-    if(force)await w.revealLeaf?.(leaf);
+    if(force){
+      await w.revealLeaf?.(leaf);
+      if(dead||!primary.visible())return;
+      // A background popout may already have this leaf selected.
+      const win=leaf.view?.containerEl?.ownerDocument?.defaultView;
+      if(win&&win!==doc?.defaultView&&!win.closed)win.focus?.();
+    }
     if(dead)return;
     for(const old of existing)if(old!==leaf&&old.view?.getViewType?.()===type)old.detach();
     if(force)remember(leaf);
   }
   function schedule(where,force=false){
     operation=operation.then(()=>show(where,force)).catch(()=>{
-      if(!dead&&Notice)new Notice(t('学习区未能打开，请点左侧「学习」重试。','Could not open Study. Use the Study button to try again.'));
+      if(!dead&&Notice)new Notice(t('未能打开面板，请点左侧 Learn 重试。','Could not open the panel. Click Learn to try again.'));
     });
     return operation;
   }
+  // Only the workspace owner registers this command. Unlike the ribbon,
+  // repeated palette invocations reveal the same pane and never hide it.
+  function openLearn(){
+    if(dead)return;
+    if(!primary.visible()){
+      primary.toggle(); // sync() will schedule exactly one reveal.
+      return operation;
+    }
+    return schedule(null,true);
+  }
+  plugin.addCommand?.({
+    id:'open-learn',name:t('Learn · 打开学习面板','Learn · Open study panel'),callback:openLearn
+  });
   function activate(){
     if(dead)return;
     const current=leaves()[0];
@@ -2722,11 +2741,13 @@ function studySurface(plugin,api,primary){
   }
 
   // The left launcher remains available even when all study controls are off.
-  const ribbon=plugin.addRibbonIcon?.('book-open-check',title(),activate);
+  // Temporary built-in artwork until the Rounds mark is approved.
+  const launcherIcon='book-open-check';
+  const ribbon=plugin.addRibbonIcon?.(launcherIcon,title(),activate);
   if(ribbon){
     ribbon.classList.add('sv-launcher');
     ribbon.setAttribute('role','button');ribbon.tabIndex=0;
-    elem(ribbon,'span','sv-launcher-text',t('学习','Study'));
+    elem(ribbon,'span','sv-launcher-text',title());
     ribbon.onkeydown=e=>{
       if((e.key==='Enter'||e.key===' ')&&!e.repeat){e.preventDefault();e.stopPropagation();activate()}
     };
@@ -2739,7 +2760,7 @@ function studySurface(plugin,api,primary){
     if(!node)return;
     const state=primary.visible();
     node.setAttribute('aria-expanded',String(state));
-    node.setAttribute('aria-label',state?t('收起学习区','Hide Study'):t('打开学习区','Open Study'));
+    node.setAttribute('aria-label',state?t('收起 Learn','Hide Learn'):t('打开 Learn','Open Learn'));
     node.style?.setProperty?.('--sv-icon-size',size+'px');
     if(color){
       const [r,g,b]=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255).map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4);
@@ -2758,8 +2779,8 @@ function studySurface(plugin,api,primary){
       ribbon.getBoundingClientRect?.().width===0;
     if(missing){
       if(!alternative){
-        alternative=button(doc.body,'sv-launcher sv-fallback',title(),activate,'book-open-check');
-        if(setIcon)elem(alternative,'span','sv-launcher-text',t('学习','Study'));
+        alternative=button(doc.body,'sv-launcher sv-fallback',title(),activate,launcherIcon);
+        if(setIcon)elem(alternative,'span','sv-launcher-text',title());
       }
       decorate(alternative);
     }else{alternative?.remove();alternative=null}
@@ -2767,10 +2788,10 @@ function studySurface(plugin,api,primary){
   function lookSettings(root){
     const box=elem(root,'section','sv-look');
     const head=elem(box,'div','sv-pref-line');
-    elem(head,'h3','',t('学习按钮','Study button'));
+    elem(head,'h3','',t('Learn 按钮','Learn button'));
     const row=elem(box,'div','sv-pref-line');
     const preview=elem(row,'div','sv-launcher sv-preview');
-    setIcon?.(preview,'book-open-check');elem(preview,'span','sv-launcher-text',t('学习','Study'));
+    setIcon?.(preview,launcherIcon);elem(preview,'span','sv-launcher-text',title());
     const sizes=elem(row,'div','sv-segments');
     const buttons=[[16,t('小','S')],[19,t('中','M')],[22,t('大','L')]].map(([n,name])=>
       [n,button(sizes,'sv-segment',name,()=>{size=n;apply(true)})]);
@@ -2782,7 +2803,7 @@ function studySurface(plugin,api,primary){
       decorate(preview);launcher();
       changedSize();if(save)pref('look',{size,color,fontSize});
     };
-    const font=elem(box,'label','sv-pref-line',t('学习区字号','Study font size'));
+    const font=elem(box,'label','sv-pref-line',t('面板字号','Panel font size'));
     const select=elem(font,'select','dropdown');
     for(const n of [13,14,15,16])elem(select,'option','',n+' px').value=String(n);
     select.value=String(fontSize);
@@ -2797,7 +2818,7 @@ function studySurface(plugin,api,primary){
       constructor(leaf){super(leaf);this.canDropAnywhere=true;this.childrenByPart=new Map()}
       getViewType(){return type}
       getDisplayText(){return title()}
-      getIcon(){return 'book-open-check'}
+      getIcon(){return launcherIcon}
       async onOpen(){
         if(dead)return;
         clearTimeout(closeTimer);
@@ -2810,9 +2831,9 @@ function studySurface(plugin,api,primary){
         this.backButton=button(head,'sv-icon sv-back',t('返回','Back'),()=>this.route?.back?.(),'arrow-left');
         this.backButton.hidden=true;
         this.heading=elem(head,'strong','sv-title',title());
-        if(Menu)button(head,'sv-icon sv-move',t('移动学习区','Move Study'),moveMenu,'panels-top-left');
-        button(head,'sv-icon sv-settings',t('学习区设置','Study settings'),()=>settings(),'settings');
-        button(head,'sv-icon sv-fold',t('收起学习区','Hide Study'),()=>{
+        if(Menu)button(head,'sv-icon sv-move',t('移动 Learn','Move Learn'),moveMenu,'panels-top-left');
+        button(head,'sv-icon sv-settings',t('Learn 设置','Learn settings'),()=>settings(),'settings');
+        button(head,'sv-icon sv-fold',t('收起 Learn','Hide Learn'),()=>{
           if(primary.visible())primary.toggle();
         },'chevron-down');
         this.body=elem(root,'div','sv-sections');
@@ -2866,7 +2887,7 @@ function studySurface(plugin,api,primary){
   if(PluginSettingTab&&plugin.addSettingTab){
     class AreaSettings extends PluginSettingTab{
       constructor(){
-        super(app,plugin);this.name=title();this.icon='book-open-check';
+        super(app,plugin);this.name=title();this.icon=launcherIcon;
         this.mounted=new Map();this.pages=new Map();
       }
       display(){
@@ -2930,7 +2951,7 @@ function studySurface(plugin,api,primary){
         return;
       }
     }catch{/* The native settings list is still reachable. */}
-    if(Notice)new Notice(t('请从 Obsidian 设置中打开「学习区」。','Open Study in Obsidian settings.'));
+    if(Notice)new Notice(t('请从 Obsidian 设置中打开 Learn。','Open Learn in Obsidian settings.'));
   }
   function refresh(){
     view?.reconcile();tab?.reconcile();launcher();
@@ -2962,6 +2983,7 @@ function studySurface(plugin,api,primary){
     remove(p){if(parts.get(p.id)===p){parts.delete(p.id);refresh()}},
     destroy(){
       dead=true;clearTimeout(closeTimer);watch?.disconnect();
+      plugin.removeCommand?.('open-learn');
       alternative?.remove();ribbon?.remove?.();
       parts.clear();view?.reconcile();tab?.hide();
       for(const leaf of leaves().slice())if(leaf.view?.getViewType?.()===type)leaf.detach();

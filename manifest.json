@@ -1,9 +1,9 @@
 {
   "id": "xigai-mirror",
-  "name": "Recall Rounds",
+  "name": "Recall Rounds · 背大题",
   "version": "3.4.0",
   "minAppVersion": "1.7.2",
   "isDesktopOnly": true,
-  "description": "Practice active recall in your Markdown notes. Check off questions, track review progress by group, and jump to a random question you haven't studied yet or need to revisit.",
+  "description": "Obsidian 背题插件。对照原笔记背简答题和论述题，分组打卡，随机抽背。",
   "author": "Ezra-Wan"
 }

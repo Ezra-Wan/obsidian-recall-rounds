@@ -1,10 +1,14 @@
-# Recall Rounds
+# Recall Rounds · 背大题
 
-[简体中文 · 逐轮复习](README.zh-CN.md) · [Download for desktop](https://github.com/Ezra-Wan/obsidian-question-review/releases/download/3.3.0/obsidian-question-review-3.3.0.zip) · [Release notes](https://github.com/Ezra-Wan/obsidian-question-review/releases/tag/3.3.0)
+Obsidian 背题插件。对照原笔记背简答题和论述题，分组打卡，随机抽背。
+
+Search for **Learn** in the command palette to open the study panel or bring it back into view. Quiz Rounds and Recall Rounds share this command. Existing progress stays in `xigai-mirror`.
+
+[简体中文 · 背大题](README.zh-CN.md) · [Download for desktop](https://github.com/Ezra-Wan/obsidian-question-review/releases/download/3.3.0/obsidian-question-review-3.3.0.zip) · [Release notes](https://github.com/Ezra-Wan/obsidian-question-review/releases/tag/3.3.0)
 
 Fold the answer under a heading, say it from memory, then open it to see what you missed. **Recall Rounds adds three small checkboxes to each question in your Obsidian notes.** The first checkmark tells you which questions you’ve covered. The other two show how often you’ve come back to them.
 
-![Version 3.3.0 checkmark example. Version 3.4.0 shows progress in Study.](images/review-en.png)
+![Version 3.3.0 checkmark example. Version 3.4.0 shows progress in Learn.](images/review-en.png)
 
 You can go straight down the page or ask for a random question across several chapters. You decide when to review and when to check a box. There’s no daily queue.
 
@@ -30,15 +34,15 @@ Yes. At new moon, the far side faces the Sun.
 
 In **Reading view** or **Live Preview**, fold the first heading with the arrow next to it. Try to answer before you expand it. If these are the only two questions in your group, clicking the first box changes its progress from **0/2 to 1/2**. When you revisit the same question, click the next box. The count stays at **1/2** because you’ve still covered just one of the two questions. Click the rightmost checkmark to undo one review.
 
-**Want to read without the review controls?** Click **Study** on the left to hide or restore the window and the checkboxes. You can also run **Toggle Study**. The window opens separately by default. Use the move button to dock it. If the companion quiz plugin is installed, both plugins share the window and settings tab. Each keeps its own history.
+**Want to read without the review controls?** Click **Learn** on the left to hide or restore the window and the checkboxes. You can also run **Toggle study panel**. The window opens separately by default. Use the move button to dock it. If the companion quiz plugin is installed, both plugins share the window and settings tab. Each keeps its own history.
 
-**Already have a vault full of notes?** By default, H3 headings and lines starting with `Q:` or `Q：` join the **Main** group. If you use H3 for ordinary headings too, open **Study**, click the settings icon and select **Review**. Under **Review scope**, set **Default review group** to **Add manually** and save. Now click the group name in Study and use **New group** to pick the notes you want. You can also turn off H3 under **Question matching** and keep just your question prefixes.
+**Already have a vault full of notes?** By default, H3 headings and lines starting with `Q:` or `Q：` join the **Main** group. If you use H3 for ordinary headings too, open **Learn**, click the settings icon and select **Review**. Under **Review scope**, set **Default review group** to **Add manually** and save. Now click the group name in Learn and use **New group** to pick the notes you want. You can also turn off H3 under **Question matching** and keep just your question prefixes.
 
 ## Pick the next question
 
-Say you have ten minutes and know you keep starting at the top of the same chapter. Open **Study**, select a group and click **Random review**. You’ll land on a question in one of its notes. You can leave a tricky one unchecked and come back to it later.
+Say you have ten minutes and know you keep starting at the top of the same chapter. Open **Learn**, select a group and click **Random review**. You’ll land on a question in one of its notes. You can leave a tricky one unchecked and come back to it later.
 
-- **One group** — select it in **Study** and click **Random review**. **All groups** — run **Jump to a random question** from the command palette. A note in two groups gets counted once in the combined draw.
+- **One group** — select it in **Learn** and click **Random review**. **All groups** — run **Jump to a random question** from the command palette. A note in two groups gets counted once in the combined draw.
 - **First pass** — as long as any questions have no checks, the draw stays with those questions.
 - **Later rounds** — a question with one check gets twice the weight of a question with two. If another question is available in the chosen round, you won’t get the same one twice in a row.
 - Questions with three checks, skipped questions, and unresolved duplicates stay out of the draw. Jumping never adds a checkmark.
@@ -56,11 +60,11 @@ Mercury.
 
 **Match your own format.** In **Question matching**, choose heading levels or add a prefix such as `Question:`. Prefixes are literal and case-sensitive. To show `Q:` at the start of a line without creating a question, type `Q\:` or wrap the prefix in backticks.
 
-**Check a rule change in context.** The preview counts questions across the vault. After saving, look at your notes and use the notice in Study to keep or restore the rules. It stays available after a restart. Restoring the old rules leaves your other settings and subsequent reviews in place.
+**Check a rule change in context.** The preview counts questions across the vault. After saving, look at your notes and use the notice in Learn to keep or restore the rules. It stays available after a restart. Restoring the old rules leaves your other settings and subsequent reviews in place.
 
 **Choose what counts.** Right-click a question to skip it, an H2 to skip a section, or a file to manage the entire note. A whole-note choice takes priority over sections, and a section choice takes priority over individual questions. Switch back to individual settings to bring back your earlier choices.
 
-**Review the same note in two groups.** Click the group name in Study, then **Group this note**, or press `Alt+G`. The same question shares its checks across groups. The three colors in each progress bar show how many questions have at least one, two, or three checks. You can change the size, shape, and colors under **Appearance**.
+**Review the same note in two groups.** Click the group name in Learn, then **Group this note**, or press `Alt+G`. The same question shares its checks across groups. The three colors in each progress bar show how many questions have at least one, two, or three checks. You can change the size, shape, and colors under **Appearance**.
 
 ## Install or update
 
@@ -68,7 +72,7 @@ Requires **Obsidian desktop 1.7.2 or later**.
 
 1. Download the [3.3.0 ZIP](https://github.com/Ezra-Wan/obsidian-question-review/releases/download/3.3.0/obsidian-question-review-3.3.0.zip). Extract it and put the `xigai-mirror` folder in `.obsidian/plugins/` inside your vault.
 2. Check that `main.js`, `manifest.json`, and `styles.css` are directly inside `.obsidian/plugins/xigai-mirror/`.
-3. Reload Obsidian and enable **Recall Rounds** under **Settings → Community plugins**. The interface follows Obsidian’s language by default. English and Simplified Chinese are available.
+3. Reload Obsidian and enable **Recall Rounds · 背大题** under **Settings → Community plugins**. The interface follows Obsidian’s language by default. English and Simplified Chinese are available.
 
 **Upgrading from 逐题背诵?** The name changed, but the plugin ID and folder are the same. Disable the plugin, back up its folder, and replace only the three files above. **Keep `data.json`.** Re-enable Recall Rounds. Older vaults with review records may still use just H3 and `Q：`. Add `Q:` in Question matching if you want both forms.
 
