@@ -213,3 +213,78 @@ test("renamed plugin keeps its installation and data identity",()=>{
   assert.equal(manifest.id,"xigai-mirror")
   assert.match(manifest.description,/Obsidian 背题/)
 })
+
+function compactViews(){
+  const {p}=fixture(true)
+  const bindings=new Map()
+  const doc=p.document,element=doc.createElement
+  doc.createElement=tag=>Object.assign(element(),{
+    tag,append(text){this.children.push({textContent:text,children:[]})},
+    replaceChildren(){this.children=[]},contains(){return false}
+  })
+  class Modal{
+    constructor(){
+      this.scope={register:(_,key,fn)=>bindings.set(key,fn)}
+      this.modalEl=element()
+      this.contentEl=element()
+    }
+    setTitle(title){this.title=title}
+    close(){this.closed=true}
+  }
+  const source=readFileSync(require.resolve("../main.js"),"utf8")
+  const views=compileFunction(source+"\nreturn {GroupDialog,renderDemoGuide}",["module","require"])({},()=>({
+    Plugin:class {},Modal,setIcon:(node,name)=>{node.icon=name}
+  }))
+  return {p,bindings,...views}
+}
+
+test("note memberships use icons and keep action names, number keys and manage separate",()=>{
+  const {p,bindings,GroupDialog}=compactViews()
+  const changes=[],seed={path:"课程/绪论.md",members:[1]}
+  p.s.decks=[{name:"甲",id:1},{name:"乙",id:2}]
+  p.toggleFile=(path,id)=>changes.push([path,id])
+  p.editGroup=deck=>changes.push(["edit",deck.id])
+  const dialog=new GroupDialog(p,"pick",null,seed)
+  dialog.onOpen()
+  const [a,b]=dialog.contentEl.children.find(n=>n.className==="xr-picker").children
+  assert.equal(a.children.at(-1).icon,"check")
+  assert.equal(b.children.at(-1).icon,"plus")
+  assert.equal(a.attrs["aria-pressed"],"true")
+  assert.equal(b.attrs["aria-pressed"],"false")
+  assert.match(a.attrs["aria-label"],/甲.*移出/)
+  assert.match(b.attrs["aria-label"],/乙.*加入/)
+  bindings.get("2")({repeat:true})
+  bindings.get("2")({})
+  assert.ok(dialog.closed)
+  const management=new GroupDialog(p,"pick",null,null)
+  management.onOpen()
+  const row=management.contentEl.children[0].children[0]
+  assert.equal(row.children.at(-1).icon,"pencil")
+  assert.equal(row.attrs["aria-pressed"],undefined)
+  row.click()
+  assert.deepEqual(changes,[[seed.path,2],["edit",1]])
+  assert.deepEqual(p.s.marks,{a:2})
+  p.onunload()
+})
+
+test("guide checkmarks count a question once and undo without changing saved progress",()=>{
+  const {p,renderDemoGuide}=compactViews()
+  const root=p.document.createElement("div")
+  const all=node=>[node,...node.children.flatMap(all)]
+  const original=structuredClone(p.s)
+  for(const lang of ["zh","en"]){
+    p.guideLang=lang
+    renderDemoGuide(root,p,lang)
+    const demo=all(root).find(node=>node.className==="xr-demo-practice")
+    const [sample,track,output]=demo.children
+    assert.equal(output.textContent,"0 / 3")
+    for(const [i,round] of [[0,1],[1,2],[2,3],[2,2],[1,1],[0,0]]){
+      sample.children[i].click()
+      assert.equal(sample.children.filter(b=>b.attrs["aria-pressed"]==="true").length,round)
+      assert.equal(output.textContent,(round?1:0)+" / 3")
+      assert.equal(parseFloat(track.children[0].style.width),round?100/3:0)
+    }
+  }
+  assert.deepEqual(p.s,original)
+  p.onunload()
+})

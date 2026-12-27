@@ -451,7 +451,7 @@ class GroupDialog extends (Modal||class{}){
  pick(){
   const p=this.p,root=this.contentEl,c=this.seed,t=localText(p)
   this.modalEl.classList.add("xr-quick")
-  this.setTitle(c?t("当前章节的背诵组","Groups for this note"):t("背诵组","Review groups"))
+  this.setTitle(c?t("本篇分组","Group this note"):t("管理背诵组","Manage review groups"))
   if(c)el(root,"xr-file-caption",labelOf(c.path))
   const section=el(root,"xr-picker")
   const bind=(key,fn)=>this.scope.register([],key,e=>{
@@ -465,14 +465,18 @@ class GroupDialog extends (Modal||class{}){
    const has=c?.members.includes(deck.id)
    el(row,"xr-key",i<9?String(i+1):"","kbd")
    el(row,"xr-name",deck.name,"span")
-   el(row,"xr-pick-action",c?(has?t("✓ 已加入","✓ Added"):t("＋ 加入","＋ Add")):t("管理","Manage"),"span")
+   const action=el(row,"xr-pick-action",null,"span")
+   action.setAttribute("aria-hidden","true")
+   if(setIcon)setIcon(action,c?(has?"check":"plus"):"pencil")
+   else action.textContent=c?(has?"✓":"＋"):"✎"
+   if(c)row.setAttribute("aria-pressed",String(has))
    row.classList.toggle("is-member",!!has)
    row.title=c?(has?t("从此组移出当前章","Remove this note from the group"):t("将当前章加入此组","Add this note to the group")):t("管理此组","Manage this group")
    row.setAttribute("aria-label",deck.name+" "+row.title)
    if(i<9)bind(String(i+1),pick)
   })
   const create=keyboardButton(root,"xr-pick-row xr-new-row","",jump)
-  el(create,"xr-key","C","kbd");el(create,"xr-name",t("新建背诵组","New review group"),"span")
+  el(create,"xr-key","C","kbd");el(create,"xr-name",t("新建组","New group"),"span")
   bind("c",jump)
   const rows=[...root.querySelectorAll("button.xr-pick-row")]
   for(const [key,d] of [["ArrowDown",1],["ArrowUp",-1]])bind(key,()=>{
@@ -780,14 +784,6 @@ function renderDemoGuide(root,plugin,exampleLang){
  }
  const paragraph=(parent,...parts)=>line(parent,"p",...parts)
  const item=(parent,...parts)=>line(parent,"li",...parts)
- if(exampleLang){
-  paragraph(root,t(
-   "我们在设计这个插件时，希望你能在保留原有笔记习惯的同时，轻松记录自己的复习进度。",
-   "We designed this plugin so you could keep track of your reviews without changing the way you take notes."))
-  paragraph(root,t(
-   "上面五道题用了几种不同的写法。按默认设置，有些题目后面有方格，有些却没有。我们先试着给第一道题打个勾，稍后再看看另外两道题为什么没有方格。",
-   "We’ve written the five questions above in a few different ways. With the default settings, you’ll see checkboxes beside some questions but not others. Let’s try the first question, then we’ll come back to the two without boxes."))
- }
  const list=el(root,"xr-demo-list",null,"dl")
  function topic(zh,en){
   el(list,"",t(zh,en),"dt")
@@ -800,11 +796,11 @@ function renderDemoGuide(root,plugin,exampleLang){
    "每道题末尾的三个方格分别记录第一遍、第二遍和第三遍复习。勾选第一格，这道题就会计入已背进度。再次点击最后一个已勾选的方格，可以撤销一次打卡。",
    "The three boxes after each question track your first, second and third reviews. Check the first box to count the question as done. Click the last checked box again to undo one review."))
   const match=topic("如何让插件识别更多题目？","How can I include more questions?")
-  paragraph(match,t("默认情况下，插件只识别三级标题（H3）和以 ","By default, the plugin recognizes level 3 headings (H3) and lines beginning with "),
+  paragraph(match,t("默认识别三级标题（H3）和以 ","By default, the plugin recognizes level 3 headings (H3) and lines beginning with "),
    code("Q:"),t(" 或 "," or "),code("Q："),t(" 开头的题目。","."))
   paragraph(match,t(
-   "打开背诵设置，在「题目识别」中选中更多标题级别，或添加行首前缀。确认预览中的应背题数后，点击保存。",
-   "Open Review settings. Under Question matching, select more heading levels or add line prefixes. Check the question count in the preview, then click Save."))
+   "在「背诵设置 → 题目识别」中添加标题级别或行首前缀。核对题数后保存。",
+   "Add heading levels or line prefixes in Review settings → Question matching. Check the total before saving."))
   const escape=topic("如何避免普通文字被识别为题目？","How can I show a prefix as ordinary text?")
   paragraph(escape,t("如果你希望在行首使用 ","To start a line with "),code("Q:"),
    t("，但不希望它被识别为题目，可以在冒号前插入反斜杠，写成 "," without creating a question, insert a backslash before the colon and type "),
@@ -812,28 +808,26 @@ function renderDemoGuide(root,plugin,exampleLang){
   return
  }
 
- const review=topic("如何记录自己的复习进度？","How do I keep track of what I’ve reviewed?")
+ const review=topic("如何打卡和撤销？","How do I record or undo a review?")
  paragraph(review,t(
-  "先看第一道题。题目末尾有三个方格，分别用来记录第一遍、第二遍和第三遍复习。题目旁的打卡会计入进度，只想练习的话，可以试试本段下方的三个方格。",
-  "Take a look at the three boxes at the end of the first question. Each box represents one round of review. These marks count toward your progress. To practice without saving anything, try the boxes at the end of this section."))
- paragraph(review,t(
-  "点左侧 Learn，选择这篇笔记所在的背诵组。如果组里只有这三道题，第一次勾选题旁的方格时，进度会从 ",
-  "Click Learn on the left and select this note’s group. If these are its only three questions, the first checkmark changes the group’s progress from "),
-  code("0/3"),t(" 变成 "," to "),code("1/3"),t("。","."))
- paragraph(review,t(
-  "下次复习这道题时，勾选第二格。第三遍复习时，再勾选第三格。你会发现，虽然多了两个勾，已背题数却没变。",
-  "When you come back to this question, check the second box. Check the third one the next time you review it. You’ll have three checkmarks, and the group will still show one question done."))
- paragraph(review,bold(t("勾选第一格，这道题就算背完了。","Only the first checkmark counts toward your total.")),t(
-  "后面两格帮你记住这道题复习过几遍。点错了也没关系，再点一下最后一个勾就能撤销一次。想重新开始，就从右往左依次取消。",
-  " The other two help you remember how often you’ve revisited the question. Clicked a box by mistake? Click the last checked box again to undo one review. To start over, uncheck the boxes from right to left."))
+  "第一格计入题数，后两格记录复习次数。再点最后一个勾可撤销一次。",
+  "The first check counts the question once. The next two track repeat reviews. Click the last check to undo it."))
  const practice=el(review,"xr-demo-practice")
- el(practice,"",t("试一试 · 不计入进度","Practice · not saved"),"span")
+ practice.setAttribute("role","group")
+ practice.setAttribute("aria-label",t("打卡示例，不保存","Practice checkmarks, not saved"))
  const sample=el(practice,"xr-ctrl",null,"span")
  styleChecks(sample,plugin.s.options.appearance)
+ const track=el(practice,"xr-track",null,"span")
+ track.setAttribute("aria-hidden","true")
+ styleChecks(track,plugin.s.options.appearance)
+ const fill=el(track,"xr-fill",null,"span")
  const outcome=el(practice,"",null,"output")
+ outcome.setAttribute("aria-label",t("示例进度","Example progress"))
  let round=0
  const updatePractice=()=>{
-  outcome.textContent=t(["未打卡","已完成 1 遍","已完成 2 遍","已完成 3 遍"][round],["Not reviewed","1 review","2 reviews","3 reviews"][round])
+  outcome.textContent=(round?1:0)+" / 3"
+  fill.style.width=(round?100/3:0)+"%"
+  fill.style.background=colors[Math.max(0,round-1)]
   for(const [i,tick] of ticks.entries()){
    tick.setAttribute("aria-pressed",String(i<round))
    tick.setAttribute("aria-label",round===i+1?t("撤销一次","Undo one review"):t("记为 "+(i+1)+" 遍","Set review count to "+(i+1)))
@@ -846,72 +840,46 @@ function renderDemoGuide(root,plugin,exampleLang){
  })
  updatePractice()
 
- const jump=topic("下一道背哪题？","What should I review next?")
+ const jump=topic("怎样随机抽背？","How do I draw a question?")
  paragraph(jump,t(
-  "在 Learn 选择背诵组，点「随机抽背」就能从这一组抽一道题。想把所有组混在一起，打开命令面板，搜索「随机跳题」。同一篇笔记加进两个组，也只算一次。",
-  "In Learn, select a group and click Random review to draw a question from it. To mix all your groups, run Jump to a random question from the command palette. A note in two groups still gets counted just once."))
+  "在 Learn 点背诵组旁的随机抽背按钮。要从全部组抽题，在命令面板搜索「随机跳题」。同一篇笔记只算一次。",
+  "In Learn, click Random review beside a group. For all groups, run Jump to a random question from the command palette. Each note counts once."))
  paragraph(jump,t(
-  "先抽还没打过勾的题。等每道题都背过一遍，抽到一勾题的机会比二勾题大。三勾题、免背题和重名冲突题都会跳过。跳转只带你找到题目，想好答案后再自己打勾。",
-  "You’ll see questions with no checks first. Once you’ve covered them all, questions with one check come up more often than those with two. Questions with three checks, skipped questions and unresolved duplicates stay out of the draw. You decide when to add a checkmark."))
- paragraph(jump,t(
-  "想用键盘抽题？在「背诵设置 → 自定义快捷键」里选「随机跳题」，点「配置」，再按你习惯的组合键。",
-  "Prefer the keyboard? In Review settings, select Jump to a random question under Customize hotkeys. Click Configure, then assign a shortcut in Obsidian."))
+  "未背的题优先，一勾题比二勾题更常出现。三勾、免背和重名的题会跳过。抽题后由你打卡。",
+  "New questions come first, then those with one check more often than two. Questions with three checks, exclusions or duplicate titles are skipped. Mark each review yourself."))
 
- const match=topic("为什么五道题里只有三道题可以打卡？","Why do only three of the five questions have checkboxes?")
- paragraph(match,t(
-  "现在回到开头的疑问。插件怎么知道笔记里哪一行是题目呢？默认情况下，它会识别下面两种写法。",
-  "Let’s go back to the two questions we skipped. How does the plugin tell which lines in a note are questions? By default, it looks for two things."))
+ const match=topic("为什么默认只有三道题能打卡？","Why do only three questions have checkboxes by default?")
  const formats=el(match,"",null,"ul")
  item(formats,t("三级标题（H3）。在行首输入 ","A level 3 heading (H3). Type "),code("###"),t("，加一个空格，再写题目。"," followed by a space, then write your question."))
  item(formats,t("以 ","A line that starts with "),code("Q:"),t(" 或 "," or "),code("Q："),t(" 开头的题目。","."))
  // The UI language may change without translating the open note.
  const prefix=exampleLang==="zh"?"问：":"Question:"
- paragraph(match,t(
-  "再看第三道题，问的是哪颗恒星离地球最近。它的开头是 ",
-  "Look at the question about the nearest star. It starts with "),code(prefix),t(
-  "。最后一道关于海王星的题目则用了四级标题（H4）。这两种写法都很常见，我们还需要告诉插件怎样识别它们。",
-  ". The last question, about Neptune, is a level 4 heading (H4). Both are perfectly reasonable ways to write a question. We just haven’t told the plugin to recognize them yet."))
+ paragraph(match,t("第三题以 ","The third question starts with "),code(prefix),t(
+  " 开头，最后一题用了四级标题。",
+  ". The last one uses a level 4 heading."))
  const steps=el(match,"",null,"ol")
- item(steps,t("点击 Learn 右上的齿轮，选择「背诵」，打开","In Learn, click the settings icon and select Review to open "),bold(t("背诵设置","Review settings")),t("。","."))
- item(steps,t("在「题目识别」中保留三级标题（H3），再选中四级标题（H4）。","Under Question matching, leave H3 selected and select H4 as well."))
- item(steps,t("在「行首前缀」末尾加一个逗号，再输入 ","In Line prefixes, add a comma after the last entry, then type "),code(prefix),t("。","."))
- item(steps,t("检查预览中的题数，点击","Check the preview, click "),bold(t("保存","Save")),t("，回到这篇笔记。",", and return to this note."))
- paragraph(match,t("你会发现，这篇笔记中可识别的题目从 ","You should now see boxes beside all five questions. The number of questions recognized in this note has gone "),
-  bold(t("3 道增加到了 5 道","from 3 to 5")),t("。","."))
+ item(steps,t("打开","Open "),bold(t("背诵设置","Review settings")),t("，在「题目识别」里勾选 H4，保留 H3。"," and select H4 alongside H3 under Question matching."))
+ item(steps,t("在「行首前缀」末尾加一个逗号，再输入 ","Append a comma and "),code(prefix),t("。"," to Line prefixes."))
+ item(steps,t("核对全库题数，点「保存」。本篇应从 3 题变成 5 题。","Check the vault total and save. This note should now have five questions instead of three."))
  paragraph(match,t(
-  "保存后，窗口顶部会显示题数变化。想继续用这套规则，点「保留」再确认。只想试一试，可以选「恢复原规则」。两种操作都能先返回查看，点「×」也会先问你是否保留。",
-  "After you save, the bar at the top shows how the count changed. Choose Keep to use the new rules or Restore previous rules if you were just trying them out. You can go back before you confirm. Even the × asks before keeping your changes."))
- paragraph(match,t(
-  "如果你已经整理了不少学习资料，可以把平时写题目用的前缀加进来，省去逐题修改的麻烦。答案写在题目下方即可。识别规则会应用到当前库里的其他笔记，保存前看到的预览题数也包括它们。",
-  "If you already have study notes, you can add the prefixes you use there and save yourself the trouble of rewriting every question. Write your answer below the question. These settings apply to the whole vault, so the preview also counts questions in your other notes."))
+  "规则会应用到整个库。回到笔记后可选「保留」或「恢复原规则」。",
+  "The rules affect the whole vault. Back in your notes, select Keep or Restore previous rules."))
 
- const escape=topic("如果只是想在行首写下「Q:」，该怎么办？","What if I want to write “Q:” without creating a review question?")
- paragraph(escape,t("假设你正在整理一篇宇航员的采访记录，里面有这样一段对话。","Imagine you’re taking notes on an interview with an astronaut. Part of your note might look like this."))
- const quote=el(escape,"xr-demo-quote",null,"blockquote")
- const question=t("从太空中看地球是什么样子的？","What did Earth look like from space?")
- paragraph(quote,"Q: "+question)
- paragraph(quote,t("A: 那是我见过的最美的景象。","A: It was the most beautiful thing I’d ever seen."))
- paragraph(escape,t("如果直接把这段对话写进正文，第一行开头的 ","If you type this conversation as plain text, the "),code("Q:"),t(
-  " 会让插件把它当成一道题。你只想记下这段对话时，可以在编辑模式下给冒号前面加一个反斜杠，写成 ",
-  " at the start of the first line tells the plugin to count it as a question. To keep it as part of the interview, put a backslash before the colon when editing the note. Type "),code("Q\\:"),t("。","."))
- line(escape,"pre",code("Q\\: "+question))
- paragraph(escape,t("切换回阅读模式，反斜杠就会隐藏，行首仍然显示 ","In reading view, the backslash disappears. You’ll still see "),code("Q:"),t(
-  "。这行文字后面不会出现方格，也不会计入背诵进度。",
-  " at the start of the line, but there won’t be any checkboxes and the line won’t count toward your progress."))
+ const escape=topic("如何让行首的 Q: 保持为普通文字？","How do I start a line with Q: without creating a question?")
+ paragraph(escape,t("在冒号前加反斜杠。阅读时仍显示 ","Use a backslash before the colon. Reading view still shows "),code("Q:"),t("。","."))
+ line(escape,"pre",code("Q\\: "+t("从太空中看地球是什么样子的？","What did Earth look like from space?")))
 
- const groups=topic("怎么安排自己的复习范围？","How do I choose what to review?")
+ const groups=topic("如何分组和免背？","How do I group notes or skip questions?")
  paragraph(groups,t(
-  "在 Learn 点击背诵组名，选择「新建组」，填好组名，勾选笔记后点击「创建」。要调整当前笔记的分组，点「本篇分组」，再点组名。一篇笔记可以加入多个组，打卡记录共用。",
-  "In Learn, click the group name and choose New group, give the group a name, select your notes, and click Create. To add or remove the current note, click Group this note and choose a group. If a note belongs to several groups, your progress follows it across all of them."))
+  "在 Learn 点「新建组」，填组名、勾笔记，再点「创建」。点背诵组名 →「本篇分组」可切换当前笔记的归属。多组共用同一份打卡记录。",
+  "In Learn, click New group, enter a name, select notes and click Create. Click the group name, then Group this note to change membership. Review history is shared across groups."))
  paragraph(groups,t(
-  "有些题暂时不用背？右键点击题目，选择「免背此题」。要跳过整节，右键点击二级标题，选择「本节全部免背」。想恢复逐题选择时，在同一处选「按条目管理」。",
-  "If you don’t need to study a question, right-click it and choose Skip this question. To skip a whole section, right-click its level 2 heading and choose Skip this entire section. Choose Use question settings in the same menu to go back to deciding question by question."))
+  "右键题目可免背，右键二级标题可整节免背。要恢复逐题选择，在同一菜单选「按条目管理」。",
+  "Right-click a question to skip it or a level 2 heading to skip a section. Choose Use question settings to restore individual choices."))
  paragraph(groups,t(
-  "经常调整分组的话，在「背诵设置 → 自定义快捷键」里选择「当前章背诵分组」，点击「配置」就能在 Obsidian 里设置组合键。打开分组菜单后，按组名前的数字即可选组，按 ",
-  "If you move notes between groups often, select Choose a group under Review settings → Customize hotkeys. Click Configure to assign a shortcut in Obsidian. Once the picker opens, press the number beside a group to select it, or press "),code("C"),t(" 可以新建组。"," to create a group."))
- paragraph(groups,t(
-  "删除背诵组时，默认会保留打卡记录。如果你已经结束这轮复习，也可以勾选同时清除本组独有的打卡记录。其他组仍在使用的笔记会保留进度，笔记原文也不会被删掉。",
-  "Deleting a group keeps your review history by default. If you’re finished with it, you can also delete the records for notes that belong only to that group. Notes in other groups keep their progress. Your notes stay in the vault."))
+  "删除分组默认保留打卡记录。清除时只影响该组独有的记录，笔记原文保留。",
+  "Deleting a group keeps progress by default. Only records unique to the group can be cleared. Notes stay intact."))
+ paragraph(groups,t("在「背诵设置 → 自定义快捷键」中配置按键。","Set shortcuts under Review settings → Customize hotkeys."))
  const keys=el(groups,"xr-demo-keys")
  guideBindings(plugin).then(({keys:bindings,known})=>{
   if(!known||!root.contains(keys))return
@@ -1205,7 +1173,8 @@ preferenceSections.push({
    render()
   },t)
   const example=el(root,"xr-appearance-sample")
-  el(example,"xr-example-label",t("预览","Preview"),"span")
+  example.setAttribute("role","group")
+  example.setAttribute("aria-label",t("打卡外观示例","Checkmark sample"))
   const sample=el(example,"xr-ctrl",null,"span")
   const track=el(example,"xr-track",null,"span")
   track.setAttribute("aria-hidden","true")
@@ -1987,8 +1956,8 @@ module.exports=class Study extends Plugin{
   if(!q){
    if(pending)return wait()
    if(conflicts)return tell("剩下的题目有重名，请先修改重复的题干。","Only duplicate questions remain. Give them distinct titles first.")
-   if(completed)return tell("这个范围里的题都已背完三遍。","All questions in this selection have three checkmarks.")
-   return tell("没有可抽的题。请检查背诵组和免背设置。","No questions to draw. Check your groups and skipped questions.")
+   if(completed)return tell("已全部背完三遍。","All questions reviewed three times.")
+   return tell("无题可抽，请检查分组和免背设置。","No questions to draw. Check your groups and skipped questions.")
   }
   this.jumping=true
   try{
