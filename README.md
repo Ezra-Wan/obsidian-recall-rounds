@@ -2,7 +2,7 @@
 
 Obsidian 背题插件。对照原笔记背简答题和论述题，分组打卡，随机抽背。
 
-Search for **Learn** in the command palette to open the study panel or bring it back into view. Quiz Rounds and Recall Rounds share this command. Existing progress stays in `xigai-mirror`.
+Search for **Learn** in the command palette to open the study panel or bring it back into view. The panel title is **Recall** or **Quiz & Recall** when both plugins are enabled. Click the list and pencil to manage a group or the shuffle icon to review. Hover over the progress bar or count to see the percentage. Existing progress stays in `xigai-mirror`.
 
 [简体中文 · 背大题](README.zh-CN.md) · [Download for desktop](https://github.com/Ezra-Wan/obsidian-question-review/releases/download/3.3.0/obsidian-question-review-3.3.0.zip) · [Release notes](https://github.com/Ezra-Wan/obsidian-question-review/releases/tag/3.3.0)
 
@@ -34,7 +34,7 @@ Yes. At new moon, the far side faces the Sun.
 
 In **Reading view** or **Live Preview**, fold the first heading with the arrow next to it. Try to answer before you expand it. If these are the only two questions in your group, clicking the first box changes its progress from **0/2 to 1/2**. When you revisit the same question, click the next box. The count stays at **1/2** because you’ve still covered just one of the two questions. Click the rightmost checkmark to undo one review.
 
-**Want to read without the review controls?** Click **Learn** on the left to hide or restore the window and the checkboxes. You can also run **Toggle study panel**. The window opens separately by default. Use the move button to dock it. If the companion quiz plugin is installed, both plugins share the window and settings tab. Each keeps its own history.
+**Want to read without the review controls?** Click the round R icon on the left to hide or restore the window and the checkboxes. You can also run **Toggle study panel**. The window opens separately by default. Use the move button to dock it. If the companion quiz plugin is installed, both plugins share the window and settings tab. Each keeps its own history.
 
 **Already have a vault full of notes?** By default, H3 headings and lines starting with `Q:` or `Q：` join the **Main** group. If you use H3 for ordinary headings too, open **Learn**, click the settings icon and select **Review**. Under **Review scope**, set **Default review group** to **Add manually** and save. Now click the group name in Learn and use **New group** to pick the notes you want. You can also turn off H3 under **Question matching** and keep just your question prefixes.
 

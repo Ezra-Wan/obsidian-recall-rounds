@@ -19,10 +19,10 @@ function fixture(stored,peer,lang="zh",PluginClass=mod.exports){
   workspace.on("study-view:change-v1",next=>changes.push(next))
   workspace.on("study-view:recall-v1",on=>presence.push(on))
   const doc={querySelectorAll:()=>[],createElement:()=>({
-    ownerDocument:doc,children:[],attrs:{},classList:{add(){},toggle(){}},
+    ownerDocument:doc,children:[],attrs:{},classList:{add(){},toggle(){}},style:{setProperty(){}},
     setAttribute(key,value){this.attrs[key]=String(value)},
     querySelector(){return null},querySelectorAll(){return []},
-    appendChild(child){this.children.push(child)},remove(){},
+    appendChild(child){this.children.push(child);child.parentElement=this;return child},remove(){},
     click(){this.onclick({stopPropagation(){},preventDefault(){}})}
   })}
   Object.assign(p,{
@@ -161,6 +161,49 @@ test("Learn opens a hidden review panel once and never toggles a visible one off
     assert.deepEqual(changes,[true])
   }
 })
+test("compact review actions stay scoped to the chosen group and preserve check-ins",()=>{
+  const {p}=fixture(true)
+  const deck={id:2,name:"习概"},empty={id:3,name:"空组"}
+  const note={path:"章节.md",members:[deck.id],qs:[{key:"a"},{key:"b"}]}
+  Object.assign(p.s,{decks:[empty,deck],skip:{},sections:{}})
+  p.idx.set(note.path,note)
+  p.lastStudyNote=note.path
+  p.chosenDeck=deck.id
+  p.items=[note]
+  p.dock=p.document.createElement()
+  const original=structuredClone(p.s),calls=[]
+  p.studyArea.settings=tab=>calls.push(["settings",tab])
+  p.editGroup=(group,seed)=>calls.push(["edit",group,seed])
+  p.randomReview=id=>calls.push(["random",id])
+  const all=node=>[node,...node.children.flatMap(all)]
+  const find=fn=>all(p.dock.children.at(-1)).find(fn)
+  const byName=name=>find(node=>node.attrs["aria-label"]===name)
+  const byClass=cls=>find(node=>node.className?.split(" ").includes(cls))
+  p.renderDock()
+  assert.equal(byClass("sv-kind-name").textContent,"背诵组")
+  assert.equal(byClass("sv-count").textContent,"1 / 2")
+  assert.equal(byClass("sv-meter").attrs["aria-valuenow"],"50")
+  assert.equal(byClass("xr-layer-1").style.width,"50%")
+  const head=byClass("sv-kind")
+  byName("背诵设置").click()
+  const create=all(head).find(node=>node.textContent==="新建组")
+  create.parentElement.click()
+  const manage=byName("管理背诵组"),random=byName("随机抽背")
+  assert.equal(manage.parentElement,random.parentElement)
+  assert.equal(manage.parentElement,byClass("sv-ops"))
+  manage.click()
+  random.click()
+  assert.deepEqual(calls,[["settings","recall"],["edit",null,note],["edit",deck,undefined],["random",2]])
+  byClass("sv-bank-pick").click()
+  find(node=>node.textContent===empty.name).parentElement.click()
+  assert.equal(p.chosenDeck,empty.id)
+  assert.equal(byName("随机抽背"),undefined)
+  byName("添加背诵笔记").click()
+  assert.deepEqual(calls.at(-1),["edit",empty,undefined])
+  assert.deepEqual(p.s,original)
+  p.onunload()
+})
+
 test("renamed plugin keeps its installation and data identity",()=>{
   const manifest=require("../manifest.json")
   assert.equal(manifest.name,"Recall Rounds · 背大题")

@@ -2356,6 +2356,8 @@ module.exports=class Study extends Plugin{
   }
   const list=show=>{this.showingDecks=show;this.renderDock()}
   const caption=t("背诵组","Review groups")
+  const createButton=head=>ui.button(head,"sv-action sv-tail",t("新建组","New group"),
+   ()=>this.editGroup(null,active?.qs?.length&&!active.blocked?active:null),"plus")
   this.routeStudy?.(this.showingDecks?caption:null,()=>list(false))
   if(this.error)el(block,"xr-pref-error",t("进度未保存，请检查文件权限","Progress not saved. Check file permissions."))
   if(this.showingDecks){
@@ -2363,7 +2365,7 @@ module.exports=class Study extends Plugin{
    if(active?.qs?.length&&!active.blocked){
     ui.button(head,"sv-action",t("本篇分组","Group this note"),()=>this.showGroup("pick",null,active),"folder-input")
    }
-   ui.button(head,"sv-action sv-tail",t("新建组","New group"),()=>this.editGroup(null,active?.qs?.length?active:null),"plus")
+   createButton(head)
    for(const deck of this.s.decks){
     const row=ui.el(block,"sv-branch-line sv-branch")
     const {n,d}=this.stats(this.items.filter(c=>c.members.includes(deck.id)))
@@ -2373,11 +2375,10 @@ module.exports=class Study extends Plugin{
    }
    return
   }
-  ui.section(t("背诵","Review"),"book-open")
-  if(!selected){
-   ui.button(block,"sv-alt sv-full",t("新建背诵组","New review group"),()=>this.editGroup(null,active),"plus")
-   return
-  }
+  const head=ui.section(caption)
+  ui.symbol(head,"sliders-horizontal",t("背诵设置","Review settings"),()=>this.openPreferences(),"sv-config")
+  createButton(head)
+  if(!selected)return
   const cs=this.items.filter(c=>c.members.includes(selected.id))
   const {n,d,rounds}=this.stats(cs)
   const track=ui.progress(selected.name,d,n,()=>list(true),caption+" · "+selected.name,true)
@@ -2389,8 +2390,11 @@ module.exports=class Study extends Plugin{
     fill.style.width=100*rounds[j]/n+"%"
    }
   }
-  if(n)ui.button(block,"sv-alt sv-full",t("随机抽背","Random review"),()=>this.randomReview(selected.id),"shuffle")
-  else ui.button(block,"sv-alt sv-full",t("添加背诵笔记","Add notes"),()=>this.editGroup(selected),"plus")
+  const actions=ui.operations(track)
+  if(n){
+   ui.symbol(actions,"list-edit",t("管理背诵组","Manage review group"),()=>this.editGroup(selected),"sv-manage")
+   ui.symbol(actions,"shuffle",t("随机抽背","Random review"),()=>this.randomReview(selected.id),"sv-go")
+  }else ui.symbol(actions,"folder-plus",t("添加背诵笔记","Add notes"),()=>this.editGroup(selected),"sv-go sv-add")
  }
  goToPeer(q,box,editor){
   if(!q.conflict||!this.valid(q))return
@@ -2605,6 +2609,18 @@ function studySurface(plugin,api,primary){
   const t=(zh,en)=>primary.language?.()==='en'?en:zh;
   const ordered=()=>[...parts.values()].sort((a,b)=>a.order-b.order);
   const title=()=> 'Learn';
+  const panelName=()=>[parts.has('quiz')?'Quiz':'',parts.has('recall')?'Recall':''].filter(Boolean).join(' & ')||title();
+  // The saved preference may be on while the dock or its tab is hidden.
+  function showing(){
+    if(!primary.visible())return false;
+    if(!ItemView||!plugin.registerView)return true;
+    const leaf=leaves()[0];
+    if(!leaf||leaf.getRoot?.()?.collapsed)return false;
+    const group=leaf.parent;
+    if(group?.activeLeaf&&group.activeLeaf!==leaf)return false;
+    if(!group?.activeLeaf&&Number.isInteger(group?.currentTab)&&group.children?.[group.currentTab]!==leaf)return false;
+    return !leaf.view?.containerEl?.ownerDocument?.defaultView?.closed;
+  }
   const changedSize=()=>{if(view?.contentEl)view.contentEl.style.setProperty('--sv-size',fontSize+'px')};
   let dead=false,ready=false,view=null,tab,operation=Promise.resolve(),closeTimer;
   let alternative=null,watch,requested=false;
@@ -2667,7 +2683,7 @@ function studySurface(plugin,api,primary){
     if(where.side==='window'&&w.openPopoutLeaf){
       try{
         const width=Math.min(1100,Math.max(298,Number(where.width)||360));
-        const height=Math.min(1100,Math.max(320,Number(where.height)||410));
+        const height=Math.min(1100,Math.max(240,Number(where.height)||270));
         return w.openPopoutLeaf({size:{width,height}});
       }catch{/* The desktop host can disable separate windows. */}
     }
@@ -2730,6 +2746,7 @@ function studySurface(plugin,api,primary){
     if(dead)return;
     for(const old of existing)if(old!==leaf&&old.view?.getViewType?.()===type)old.detach();
     if(force)remember(leaf);
+    view?.syncHeader();launcher();
   }
   function schedule(where,force=false){
     operation=operation.then(()=>show(where,force)).catch(()=>{
@@ -2752,8 +2769,7 @@ function studySurface(plugin,api,primary){
   });
   function activate(){
     if(dead)return;
-    const current=leaves()[0];
-    if(ItemView&&plugin.registerView&&primary.visible()&&(!current||current.getRoot?.()?.collapsed||current.parent?.activeLeaf&&current.parent.activeLeaf!==current)){
+    if(primary.visible()&&!showing()){
       schedule(null,true);return;
     }
     primary.toggle();
@@ -2780,7 +2796,7 @@ function studySurface(plugin,api,primary){
   if(ribbon){
     ribbon.classList.add('sv-launcher');
     ribbon.setAttribute('role','button');ribbon.tabIndex=0;
-    elem(ribbon,'span','sv-launcher-text',title());
+    ribbon.title=title();
     ribbon.onkeydown=e=>{
       if((e.key==='Enter'||e.key===' ')&&!e.repeat){e.preventDefault();e.stopPropagation();activate()}
     };
@@ -2791,9 +2807,10 @@ function studySurface(plugin,api,primary){
   let color=/^#[0-9a-f]{6}$/i.test(appearance.color)?appearance.color:null;
   function decorate(node){
     if(!node)return;
-    const state=primary.visible();
+    const state=node.classList?.contains?.('sv-preview')||showing();
     node.setAttribute('aria-expanded',String(state));
     node.setAttribute('aria-label',state?t('收起 Learn','Hide Learn'):t('打开 Learn','Open Learn'));
+    node.title=state?t('收起 Learn','Hide Learn'):t('打开 Learn','Open Learn');
     node.style?.setProperty?.('--sv-icon-size',size+'px');
     if(color){
       const [r,g,b]=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255).map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4);
@@ -2850,7 +2867,7 @@ function studySurface(plugin,api,primary){
     class StudyView extends ItemView{
       constructor(leaf){super(leaf);this.canDropAnywhere=true;this.childrenByPart=new Map()}
       getViewType(){return type}
-      getDisplayText(){return title()}
+      getDisplayText(){return panelName()}
       getIcon(){return launcherIcon}
       async onOpen(){
         if(dead)return;
@@ -2859,30 +2876,91 @@ function studySurface(plugin,api,primary){
         const root=this.contentEl;
         root.classList.add('sv-panel');
         root.replaceChildren();
-        const head=elem(root,'div','sv-header');
+        const head=this.head=elem(root,'div','sv-header');
+        const brand=this.brand=elem(head,'span','sv-brand');
+        brand.setAttribute('aria-hidden','true');
+        setIcon?.(brand,launcherIcon);
         changedSize();
         this.backButton=button(head,'sv-icon sv-back',t('返回','Back'),()=>this.route?.back?.(),'arrow-left');
         this.backButton.hidden=true;
-        this.heading=elem(head,'strong','sv-title',title());
-        if(Menu)button(head,'sv-icon sv-move',t('移动 Learn','Move Learn'),moveMenu,'panels-top-left');
-        button(head,'sv-icon sv-settings',t('Learn 设置','Learn settings'),()=>settings(),'settings');
-        button(head,'sv-icon sv-fold',t('收起 Learn','Hide Learn'),()=>{
+        this.heading=elem(head,'strong','sv-title',panelName());
+        const tools=this.tools=elem(head,'div','sv-head-tools');
+        if(Menu)button(tools,'sv-icon sv-move',t('移动 Learn','Move Learn'),moveMenu,'panels-top-left');
+        button(tools,'sv-icon sv-settings',t('Learn 设置','Learn settings'),()=>settings(),'settings');
+        button(tools,'sv-icon sv-fold',t('收起 Learn','Hide Learn'),()=>{
           if(primary.visible())primary.toggle();
         },'chevron-down');
         this.body=elem(root,'div','sv-sections');
         this.reconcile();
+      }
+      // Keep the native tab draggable. If the host has a dedicated tab strip,
+      // share it with the pane controls. Other tab groups keep their own UI.
+      releaseHeader(){
+        if(!this.tabBar)return;
+        this.tabBar.classList.remove('sv-native-bar');
+        this.tabButton.classList.remove('sv-native-tab');
+        this.caption.remove();
+        this.head.appendChild(this.tools);
+        this.head.hidden=false;
+        this.tabBar=this.tabButton=this.caption=null;
+      }
+      // Frame the entire native tab group, including its tab strip. A note
+      // sharing the group must never inherit the study window's border.
+      syncFrame(tabs){
+        const target=tabs&&showing()&&this.containerEl.getClientRects().length?tabs:null;
+        if(target===this.frameHost)return;
+        this.frameHost?.classList.remove('sv-framed','sv-frame-static');
+        this.frameHost=target;
+        if(!target)return;
+        const win=target.ownerDocument.defaultView;
+        if(win.getComputedStyle(target).position==='static')target.classList.add('sv-frame-static');
+        target.classList.add('sv-framed');
+      }
+      syncHeader(){
+        if(!this.body||dead)return;
+        const name=panelName();
+        const label=this.route?.label;
+        this.brand.hidden=!!label;
+        this.heading.textContent=label||name;
+        if(this.lastTitle!==name){
+          this.lastTitle=name;
+          this.leaf.updateHeader?.();
+        }
+        const tabs=this.containerEl?.closest?.('.workspace-tabs');
+        this.syncFrame(tabs);
+        const bar=tabs?.querySelector(':scope > .workspace-tab-header-container');
+        const buttons=bar?.querySelectorAll('.workspace-tab-header');
+        const only=buttons?.length===1?buttons[0]:null;
+        const inner=only?.querySelector('.workspace-tab-header-inner');
+        const solo=inner&&!label&&this.leaf.parent?.children?.length===1&&
+          bar.getClientRects().length>0&&inner.querySelector('.workspace-tab-header-inner-icon svg');
+        if(this.tabBar&&(!solo||this.tabBar!==bar||this.caption.parentElement!==inner||this.tools.parentElement!==bar)){
+          this.releaseHeader();
+        }
+        if(!solo)return;
+        if(!this.tabBar){
+          this.tabBar=bar;this.tabButton=only;
+          bar.classList.add('sv-native-bar');
+          only.classList.add('sv-native-tab');
+          this.caption=elem(inner,'span','sv-tab-name');
+          this.caption.setAttribute('aria-hidden','true');
+          bar.appendChild(this.tools);
+          this.head.hidden=true;
+        }
+        if(this.caption.textContent!==name)this.caption.textContent=name;
       }
       navigate(part,label,back){
         if(!this.body||dead)return;
         if(!label&&part&&this.route&&this.route.part!==part)return;
         this.route=label?{part,label,back}:null;
         this.backButton.hidden=!label;
-        this.heading.textContent=label||title();
+        this.syncHeader();
         this.body.classList.toggle('sv-detail',!!label);
         for(const [p,x] of this.childrenByPart)x.node.hidden=!!label&&p!==part;
       }
       reconcile(){
         if(!this.body)return;
+        this.syncHeader();
         for(const [p,x] of this.childrenByPart)if(parts.get(p.id)!==p){
           x.release?.();x.node.remove();this.childrenByPart.delete(p);
           if(this.route?.part===p)this.navigate(null);
@@ -2900,12 +2978,18 @@ function studySurface(plugin,api,primary){
           x.release=p.mount(node,(label,back)=>this.navigate(p,label,back));
         }
       }
+      onResize(){
+        super.onResize?.();
+        this.syncHeader();
+      }
       async onClose(){
+        this.syncFrame(null);
+        this.releaseHeader();
         for(const {release} of this.childrenByPart.values())release?.();
         this.childrenByPart.clear();
         this.body=null;
         if(view!==this)return;
-        view=null;
+        view=null;launcher();
         clearTimeout(closeTimer);
         // A move, workspace restore or host hand-off can close one view and
         // mount the next before the workspace has finished updating its tree.
@@ -2996,8 +3080,9 @@ function studySurface(plugin,api,primary){
     if(now!==requested){requested=now;schedule(null,now)}
   }
   listen('layout-change',()=>{
-    if(!dead&&ready){launcher();if(view?.leaf&&primary.visible())remember(view.leaf)}
+    if(!dead&&ready){view?.syncHeader();launcher();if(view?.leaf&&primary.visible())remember(view.leaf)}
   });
+  listen('active-leaf-change',()=>{if(!dead&&ready){view?.syncHeader();launcher()}});
   function begin(){
     if(dead)return;
     ready=true;
@@ -3017,7 +3102,7 @@ function studySurface(plugin,api,primary){
     destroy(){
       dead=true;clearTimeout(closeTimer);watch?.disconnect();
       plugin.removeCommand?.('open-learn');
-      alternative?.remove();ribbon?.remove?.();
+      alternative?.remove();ribbon?.remove?.();view?.syncFrame(null);view?.releaseHeader();
       parts.clear();view?.reconcile();tab?.hide();
       for(const leaf of leaves().slice())if(leaf.view?.getViewType?.()===type)leaf.detach();
       mark.release?.();
@@ -3034,9 +3119,25 @@ function studyTools(root,icons){
     parent.appendChild(node);
     return node;
   };
+  // Small fixed paths keep the optical corrections identical in both hosts.
+  const paths={
+    'list-edit':'M3 4.5h16M3 10.5h9M3 16.5h4.5M11.8 17.4l7.4-7.4a1.45 1.45 0 0 1 2 0l.3.3a1.45 1.45 0 0 1 0 2l-7.4 7.4-3.2.9Z',
+    'play':'M6 4.8a1.3 1.3 0 0 1 2-1.1l12 7.2a1.3 1.3 0 0 1 0 2.2l-12 7.2a1.3 1.3 0 0 1-2-1.1Z',
+    'shuffle':'M3 6h2c6.7 0 6.7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2.1 0 3.6-1.5 5-3.5M14 9.5c1.3-2 2.5-3.5 4.5-3.5H21m-3-3 3 3-3 3',
+    'book-x':'M19 17H6a2.5 2.5 0 0 0 0 5h14M3.5 19.5v-15A2.5 2.5 0 0 1 6 2h13.5v15L18 19.5l1 2.5M9 7l5 5m0-5-5 5'
+  };
   const icon=(parent,id,cls='')=>{
     const node=el(parent,'sv-symbol '+cls,null,'span');
-    icons?.(node,id);
+    const doc=node.ownerDocument;
+    if(Object.hasOwn(paths,id)&&doc.createElementNS){
+      const ns='http://www.w3.org/2000/svg';
+      const svg=doc.createElementNS(ns,'svg'),path=doc.createElementNS(ns,'path');
+      svg.setAttribute('viewBox','0 0 24 24');
+      svg.setAttribute('stroke','currentColor');
+      svg.setAttribute('fill',id==='play'?'currentColor':'none');
+      svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');
+      path.setAttribute('d',paths[id]);svg.appendChild(path);node.appendChild(svg);
+    }else icons?.(node,id);
     node.setAttribute('aria-hidden','true');
     return node;
   };
@@ -3048,33 +3149,39 @@ function studyTools(root,icons){
     b.onclick=e=>{e.preventDefault();e.stopPropagation();fn(e)};
     return b;
   };
-  const symbol=(parent,id,name,fn)=>{
-    const b=button(parent,'sv-icon',null,fn,id);
+  const symbol=(parent,id,name,fn,cls='')=>{
+    const b=button(parent,cls?'sv-icon '+cls:'sv-icon',null,fn,id);
     b.title=name;b.setAttribute('aria-label',name);
     return b;
   };
   const section=(title,id)=>{
     const row=el(root,'sv-kind');
-    icon(row,id);el(row,'sv-kind-name',title,'strong');
+    if(id)icon(row,id);
+    el(row,'sv-kind-name',title,'strong');
     return row;
   };
   function progress(name,done,total,action,tip,green=false){
-    const line=el(root,'sv-bank-line');
+    // A static summary on the composition page retains its full-width meter.
+    const summary=action?el(el(root,'sv-data'),'sv-summary'):root;
+    const line=el(summary,'sv-bank-line');
     if(action){
       const pick=button(line,'sv-bank-pick',name,action);
       pick.title=tip||name;icon(pick,'chevron-down');
     }else el(line,'sv-bank-static',name,'strong');
     const count=el(line,'sv-count',done+' / '+total,'span');
     const pct=total?100*done/total:0;
-    const track=el(root,'sv-meter'+(green?' sv-green':''));
+    const track=el(summary,'sv-meter'+(green?' sv-green':''));
     track.setAttribute('role','progressbar');
     track.setAttribute('aria-label',name);
     track.setAttribute('aria-valuenow',String(Math.round(pct)));
-    track.setAttribute('aria-valuetext',count.textContent);
-    track.title=count.title=count.textContent+' · '+Math.round(pct)+'%';
+    const progressText=count.textContent+' · '+Math.round(pct)+'%';
+    track.setAttribute('aria-valuetext',progressText);
+    track.tabIndex=0;
+    track.title=count.title=progressText;
     const fill=el(track,'sv-fill',null,'span');
     fill.style.width=pct+'%';
     return track;
   }
-  return {el,icon,button,symbol,section,progress};
+  const operations=track=>el(track.parentElement.parentElement,'sv-ops');
+  return {el,icon,button,symbol,section,progress,operations};
 }
