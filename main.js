@@ -1,4 +1,4 @@
-const {Plugin,Component,Menu,Modal,Notice,MarkdownRenderChild,getLanguage,Platform,setIcon,PluginSettingTab,editorInfoField,editorLivePreviewField}=require("obsidian")
+const {Plugin,Component,Menu,Modal,Notice,ItemView,MarkdownRenderChild,getLanguage,Platform,setIcon,PluginSettingTab,editorInfoField,editorLivePreviewField}=require("obsidian")
 const colors=["var(--xr-first)","var(--xr-second)","var(--xr-third)"]
 const defaults={autoGroup:1,omitSections:"",omitFiles:"",first:"主组",second:"第二组"}
 const splitList=s=>String(s||"").split(/[,，\n]/).map(x=>x.trim()).filter(Boolean)
@@ -365,16 +365,6 @@ function addEditor(plugin){
   }
   ignoreEvent(){return true}
  }
- class Count extends WidgetType{
-  constructor(text){super();this.text=text}
-  eq(other){return this.text===other.text}
-  toDOM(view){
-   const span=view.dom.ownerDocument.createElement("span")
-   span.className="xr-section-count";span.textContent=this.text
-   return span
-  }
-  ignoreEvent(){return true}
- }
  const editors=new Set()
  plugin.redraw=()=>{for(const view of editors)if(view.dom.isConnected)view.dispatch({effects:update.of(true)})}
  function decorations(view){
@@ -391,12 +381,6 @@ function addEditor(plugin){
    const dim=plugin.mark(q)||plugin.skipped(q)
    values.push(Decoration.line({class:"xr-question"+(q.level?"":" xr-plain")+(dim?" xr-dim":"")}).range(line.from))
    values.push(Decoration.widget({widget:new Boxes(q),side:1}).range(line.to))
-  }
-  if(view.dom.classList.contains("cm-editor")){
-   for(const h of c.entries)if(h.level===2&&h.line<state.doc.lines){
-    const text=plugin.countSection(c,h)
-    if(text)values.push(Decoration.widget({widget:new Count(text),side:1}).range(state.doc.line(h.line+1).to))
-   }
   }
   return Decoration.set(values,true)
  }
@@ -749,6 +733,7 @@ function setGuideMode(plugin,mode,persist=true){
  plugin.paint()
  plugin.redraw?.()
  plugin.settingsTab?.refreshLanguage()
+ plugin.lookTab?.refreshLanguage()
  if(plugin.s?.pendingRules)plugin.showRuleBanner()
 }
 // These are ordinary editable notes. Localize the example when it is opened,
@@ -832,12 +817,12 @@ function renderDemoGuide(root,plugin,exampleLang){
   "先看第一道题。题目末尾有三个方格，分别用来记录第一遍、第二遍和第三遍复习。题目旁的打卡会计入进度，只想练习的话，可以试试本段下方的三个方格。",
   "Take a look at the three boxes at the end of the first question. Each box represents one round of review. These marks count toward your progress. To practice without saving anything, try the boxes at the end of this section."))
  paragraph(review,t(
-  "背完这道题，点击第一个方格。如果这是你第一次在这篇笔记里打卡，左侧栏里笔记名旁的进度就会从 ",
-  "Once you’ve reviewed the question, click the first box. If this is your first review in this note, you’ll see the count next to its name in the sidebar go from "),
+  "点左侧「学习」，选择这篇笔记所在的背诵组。如果组里只有这三道题，第一次勾选题旁的方格时，进度会从 ",
+  "Click Study on the left and select this note’s group. If these are its only three questions, the first checkmark changes the group’s progress from "),
   code("0/3"),t(" 变成 "," to "),code("1/3"),t("。","."))
  paragraph(review,t(
   "下次复习这道题时，勾选第二格。第三遍复习时，再勾选第三格。你会发现，虽然多了两个勾，已背题数却没变。",
-  "When you come back to this question, check the second box. Check the third one the next time you review it. You’ll have three checkmarks, but the count in the sidebar will still show one question done."))
+  "When you come back to this question, check the second box. Check the third one the next time you review it. You’ll have three checkmarks, and the group will still show one question done."))
  paragraph(review,bold(t("勾选第一格，这道题就算背完了。","Only the first checkmark counts toward your total.")),t(
   "后面两格帮你记住这道题复习过几遍。点错了也没关系，再点一下最后一个勾就能撤销一次。想重新开始，就从右往左依次取消。",
   " The other two help you remember how often you’ve revisited the question. Clicked a box by mistake? Click the last checked box again to undo one review. To start over, uncheck the boxes from right to left."))
@@ -863,8 +848,8 @@ function renderDemoGuide(root,plugin,exampleLang){
 
  const jump=topic("下一道背哪题？","What should I review next?")
  paragraph(jump,t(
-  "在左侧背诵组旁点击交叉箭头，就能在这一组里随机抽一道题。想把所有组混在一起，打开命令面板，搜索「随机跳题」。同一篇笔记加进两个组，也只算一次。",
-  "Click the shuffle icon next to a group in the sidebar to draw a question from that group. To mix all your groups, run Jump to a random question from the command palette. A note in two groups still gets counted just once."))
+  "在学习区选择背诵组，点「随机抽背」就能从这一组抽一道题。想把所有组混在一起，打开命令面板，搜索「随机跳题」。同一篇笔记加进两个组，也只算一次。",
+  "In Study, select a group and click Random review to draw a question from it. To mix all your groups, run Jump to a random question from the command palette. A note in two groups still gets counted just once."))
  paragraph(jump,t(
   "先抽还没打过勾的题。等每道题都背过一遍，抽到一勾题的机会比二勾题大。三勾题、免背题和重名冲突题都会跳过。跳转只带你找到题目，想好答案后再自己打勾。",
   "You’ll see questions with no checks first. Once you’ve covered them all, questions with one check come up more often than those with two. Questions with three checks, skipped questions and unresolved duplicates stay out of the draw. You decide when to add a checkmark."))
@@ -887,7 +872,7 @@ function renderDemoGuide(root,plugin,exampleLang){
   "。最后一道关于海王星的题目则用了四级标题（H4）。这两种写法都很常见，我们还需要告诉插件怎样识别它们。",
   ". The last question, about Neptune, is a level 4 heading (H4). Both are perfectly reasonable ways to write a question. We just haven’t told the plugin to recognize them yet."))
  const steps=el(match,"",null,"ol")
- item(steps,t("点击左侧「背诵组」旁的设置按钮，打开","In the sidebar, click the settings icon next to Review groups to open "),bold(t("背诵设置","Review settings")),t("。","."))
+ item(steps,t("点击学习区右上的齿轮，选择「背诵」，打开","In Study, click the settings icon and select Review to open "),bold(t("背诵设置","Review settings")),t("。","."))
  item(steps,t("在「题目识别」中保留三级标题（H3），再选中四级标题（H4）。","Under Question matching, leave H3 selected and select H4 as well."))
  item(steps,t("在「行首前缀」末尾加一个逗号，再输入 ","In Line prefixes, add a comma after the last entry, then type "),code(prefix),t("。","."))
  item(steps,t("检查预览中的题数，点击","Check the preview, click "),bold(t("保存","Save")),t("，回到这篇笔记。",", and return to this note."))
@@ -916,8 +901,8 @@ function renderDemoGuide(root,plugin,exampleLang){
 
  const groups=topic("怎么安排自己的复习范围？","How do I choose what to review?")
  paragraph(groups,t(
-  "如果想把几篇笔记放在一起复习，点击左侧的「＋ 新建组」，填好组名，勾选笔记后点击「创建」。要调整当前笔记的分组，点击右下角的分组按钮，再点组名。一篇笔记可以加入多个组，打卡记录共用。",
-  "To review several notes together, click + New group in the sidebar, give the group a name, select your notes, and click Create. To add or remove the current note, click the group picker at the bottom right and choose a group. If a note belongs to several groups, your progress follows it across all of them."))
+  "在学习区点击背诵组名，选择「新建组」，填好组名，勾选笔记后点击「创建」。要调整当前笔记的分组，点「本篇分组」，再点组名。一篇笔记可以加入多个组，打卡记录共用。",
+  "In Study, click the group name and choose New group, give the group a name, select your notes, and click Create. To add or remove the current note, click Group this note and choose a group. If a note belongs to several groups, your progress follows it across all of them."))
  paragraph(groups,t(
   "有些题暂时不用背？右键点击题目，选择「免背此题」。要跳过整节，右键点击二级标题，选择「本节全部免背」。想恢复逐题选择时，在同一处选「按条目管理」。",
   "If you don’t need to study a question, right-click it and choose Skip this question. To skip a whole section, right-click its level 2 heading and choose Skip this entire section. Choose Use question settings in the same menu to go back to deciding question by question."))
@@ -942,13 +927,6 @@ function renderDemoGuide(root,plugin,exampleLang){
   hint(t("新建背诵组","Create a group"),create||pick,create?null:"C")
   hint(t("加入或移出当前笔记","Add or remove this note"),pick,"1–9")
  })
-}
-function settingsEntry(plugin,head){
- const zh=plugin.guideLang==="zh"
- const gear=keyboardButton(head,"xr-settings-open","⚙",()=>plugin.openPreferences())
- gear.title=zh?"背诵设置":"Review settings"
- gear.setAttribute("aria-label",gear.title)
- if(setIcon){gear.textContent="";setIcon(gear,"settings-2");if(!gear.firstChild)gear.textContent="⚙"}
 }
 function asKeycap(combo,mac){
  if(!Array.isArray(combo?.modifiers)||!combo.key)return ""
@@ -1093,6 +1071,7 @@ preferenceSections.push({
    const review=keyboardButton(root,"xr-pending-hint",t("上一次规则更改尚未确认，点击查看","Review your previous change before editing the rules again"),()=>{
     p.settingsTab.keepDraft=true
     p.app.setting.close()
+    if(!p.studyVisible)p.toggleStudyView()
     p.showRuleBanner()
    })
    root.querySelector(".xr-match-reset").disabled=true
@@ -1323,8 +1302,9 @@ preferenceSections.push({
 
 // The Obsidian settings tab is the only owner of editable preferences.
 // A temporary jump to Hotkeys or the example may hide the tab mid-edit.
-class Options extends (PluginSettingTab||class{}){
- constructor(app,plugin){super(app,plugin);this.p=plugin}
+// Each page keeps its draft while users move between native settings sections.
+class Options{
+ constructor(plugin,host,tab,look){this.p=plugin;this.containerEl=host;this.ownerTab=tab;this.look=look}
  detach(){
   for(const part of this.parts||[])part.dispose?.()
   this.parts=null
@@ -1348,7 +1328,7 @@ class Options extends (PluginSettingTab||class{}){
   const draft=this.snapshot()||this.pending
   if(draft){
    // An external resolution must not reapply the superseded draft.
-   const index=[...preferenceSections].sort((a,b)=>a.order-b.order).findIndex(s=>s.css==="xr-match-prefs")
+   const index=preferenceSections.filter(s=>s.css!=="xr-look-prefs").sort((a,b)=>a.order-b.order).findIndex(s=>s.css==="xr-match-prefs")
    draft[index]=null
    if(this.parts)this.render(draft)
   }
@@ -1364,6 +1344,7 @@ class Options extends (PluginSettingTab||class{}){
   root.replaceChildren()
   const page=this.page=el(root,"xr-prefs xr-settings-page")
   page.lang=p.guideLang
+  if(!this.look){
   const head=el(page,"xr-settings-head")
   el(head,"",t("背诵设置","Review settings"),"h2")
   const example=keyboardButton(head,"xr-space-open",t("操作速查","Quick guide"),async()=>{
@@ -1371,15 +1352,18 @@ class Options extends (PluginSettingTab||class{}){
    this.keepDraft=true
    const file=await p.showSpaceDemo()
    const settings=p.app.setting
-   if(file&&this.page===page&&settings?.activeTab===this)settings.close?.()
+   if(file&&this.page===page&&settings?.activeTab===this.ownerTab)settings.close?.()
    else this.keepDraft=false
    example.disabled=false
   })
   example.title=t("打开太空示例。首次打开会在当前库创建示例笔记。","Open the Space example. The first visit creates a note in this vault.")
+  }
   const body=el(page,"xr-pref-body")
+  if(!this.look){
   const device=el(body,"xr-pref-section xr-device-prefs",null,"section")
   languagePicker(device,p,t)
   hotkeySettings(device,this,t)
+  }
   const footer=el(page,"xr-pref-foot")
   const message=el(footer,"xr-pref-message",null,"span")
   message.setAttribute("role","status")
@@ -1399,6 +1383,7 @@ class Options extends (PluginSettingTab||class{}){
   this.message=message
   const form={}
   for(const section of [...preferenceSections].sort((a,b)=>a.order-b.order)){
+   if((section.css==="xr-look-prefs")!==this.look)continue
    const host=el(body,"xr-pref-section "+section.css,null,"section")
    parts.push(section.build(host,p,t,validate,snapshot?.[parts.length],form))
   }
@@ -1422,7 +1407,8 @@ class Options extends (PluginSettingTab||class{}){
    this.pending=null
    if(review){
     const settings=this.p.app.setting
-    if(settings?.activeTab===this)settings.close()
+    if(settings?.activeTab===this.ownerTab)settings.close()
+    if(!this.p.studyVisible)this.p.toggleStudyView()
     this.p.showRuleBanner()
    }else if(this.parts)this.render()
   }catch(error){
@@ -1450,7 +1436,7 @@ module.exports=class Study extends Plugin{
   if(!stored.decks&&!stored.options?.first&&this.guideLang==="en")this.s.options.first="Main"
   setupGroups(this.s)
   this.seq=0;this.raw=new Map();this.items=[];this.idx=new Map();this.version=0;this.queue=Promise.resolve()
-  this.bar=this.addStatusBarItem();this.bar.classList.add("xr-status")
+  this.document=this.app.workspace.containerEl?.ownerDocument||globalThis.document
   const w=this.app.workspace,v=this.app.vault,cache=this.app.metadataCache
   this.registerStudyView()
   this.registerGroups()
@@ -1478,8 +1464,6 @@ module.exports=class Study extends Plugin{
    }))
   }
   if(PluginSettingTab){
-   this.settingsTab=new Options(this.app,this)
-   this.addSettingTab(this.settingsTab)
    this.registerEvent(w.on("file-menu",(menu,file)=>{
     if(this.dead||this.studyVisible===false||file.extension&&file.extension!=="md")return
     if(file.extension==="md"){
@@ -1497,7 +1481,8 @@ module.exports=class Study extends Plugin{
    if(this.s.pendingRules)this.showRuleBanner()
   })
  }
- // Only a visibility bit crosses the workspace. Each plugin owns its own UI.
+ // One native ItemView and one settings tab per vault. Each participant
+ // renders its own DOM and persists only its own learning records.
  registerStudyView(){
   const w=this.app.workspace,key=studyViewKey
   let initial=true
@@ -1506,14 +1491,12 @@ module.exports=class Study extends Plugin{
     JSON.parse(window.localStorage.getItem(this.app.vault.getName()+":"+key))
    if(typeof saved==="boolean")initial=saved
   }catch{/* Storage is optional. */}
-  // A peer already running in this vault knows about in-memory changes too.
   w.trigger?.("study-view:query-v1",visible=>{
    if(typeof visible==="boolean")initial=visible
   })
   this.studyVisible=initial
-  this.studyToggle=keyboardButton(this.bar,"xr-study-toggle","",()=>this.toggleStudyView())
-  this.renderStudyToggle()
-  this.addCommand?.({id:"toggle-study-view",name:"切换学习视图 / Toggle study view",callback:()=>this.toggleStudyView()})
+  this.chosenDeck=getGuidePref(this,"selected-deck")
+  this.addCommand?.({id:"toggle-study-view",name:"切换学习区 / Toggle Study",callback:()=>this.toggleStudyView()})
   this.registerEvent(w.on("study-view:change-v1",visible=>this.setStudyView(visible)))
   this.registerEvent(w.on("study-view:query-v1",reply=>{
    if(!this.dead&&typeof reply==="function")reply(this.studyVisible)
@@ -1522,15 +1505,32 @@ module.exports=class Study extends Plugin{
    if(!this.dead&&typeof reply==="function")reply(true)
   }))
   w.trigger?.("study-view:recall-v1",true)
+  this.studyArea=joinStudyArea(this,{ItemView,PluginSettingTab,setIcon,Menu,Notice},{
+   id:"recall",order:2,name:()=>localText(this)("背诵","Review"),language:()=>this.guideLang,
+   visible:()=>this.studyVisible,toggle:()=>this.toggleStudyView(),
+   mount:(root,route)=>{
+    this.dock=root
+    this.routeStudy=route
+    this.dockKey=null
+    this.renderDock()
+    if(this.s.pendingRules)this.showRuleBanner()
+    return ()=>{
+     if(this.dock===root){
+      this.ruleBanner?.remove();this.ruleBanner=null
+      this.dock=this.dockKey=this.routeStudy=null
+     }
+    }
+   },
+   preferences:(root,look,tab)=>{
+    this.settingsTab=new Options(this,root,tab,false)
+    this.lookTab=new Options(this,look,tab,true)
+    this.settingsTab.display()
+    this.lookTab.display()
+    return ()=>{this.settingsTab.hide();this.lookTab.hide()}
+   }
+  })
  }
- renderStudyToggle(){
-  const b=this.studyToggle,t=localText(this)
-  if(!b)return
-  b.textContent=this.studyVisible?t("学习视图 · 开","Study view · On"):t("学习视图 · 关","Study view · Off")
-  b.title=this.studyVisible?t("隐藏学习视图","Hide study view"):t("显示学习视图","Show study view")
-  b.setAttribute("aria-label",t("学习视图","Study view"))
-  b.setAttribute("aria-pressed",String(this.studyVisible))
- }
+ renderStudyToggle(){this.studyArea?.sync()}
  toggleStudyView(){
   if(this.dead)return
   const visible=!this.studyVisible,key=studyViewKey
@@ -1679,7 +1679,7 @@ module.exports=class Study extends Plugin{
    menu.addItem(it=>it.setTitle(label).setIcon(icon).onClick(action))
  }
  reviewDocuments(){
-  const docs=new Set([this.bar.ownerDocument])
+  const docs=new Set(this.document?[this.document]:[])
   this.app.workspace.iterateAllLeaves?.(leaf=>{
    const doc=leaf.view?.containerEl?.ownerDocument
    if(doc)docs.add(doc)
@@ -1725,7 +1725,7 @@ module.exports=class Study extends Plugin{
    this.addChoices(menu,options)
    menu.showAtMouseEvent(e)
   }
-  const main=this.bar.ownerDocument
+  const main=this.document
   this.registerDomEvent(main,"contextmenu",onContext,true)
   // Popouts have a separate document. Release each listener with its window.
   const windows=new WeakMap()
@@ -1805,7 +1805,7 @@ module.exports=class Study extends Plugin{
   if(changed)this.save(true);else this.reindex()
  }
  refresh(){
-  const win=this.bar.ownerDocument?.defaultView
+  const win=this.document?.defaultView
   if(!win||this.dead)return
   win.clearTimeout(this.wait)
   this.wait=win.setTimeout(()=>this.loadNotes(),150)
@@ -1878,7 +1878,7 @@ module.exports=class Study extends Plugin{
  group(c){return c.def}
  mark(q){return q.conflict?0:(this.s.marks[q.key]??0)}
  schedule(){
-  if(!this.dead&&this.studyVisible!==false&&!this.frame)this.frame=this.bar.ownerDocument?.defaultView?.requestAnimationFrame?.(()=>{
+  if(!this.dead&&this.studyVisible!==false&&!this.frame)this.frame=this.document?.defaultView?.requestAnimationFrame?.(()=>{
    this.frame=null
    this.paint()
   })
@@ -1966,7 +1966,7 @@ module.exports=class Study extends Plugin{
   this.queue=this.queue.then(()=>this.saveData(copy)).catch(()=>{this.error=true;this.paint()})
  }
  activeItem(){
-  const c=this.idx.get(this.app.workspace.getActiveFile()?.path)
+  const c=this.idx.get(this.app.workspace.getActiveFile()?.path||this.lastStudyNote)
   return c?.qs.length&&!c.blocked?c:null
  }
  showGroup(mode,deck,seed){
@@ -2007,7 +2007,7 @@ module.exports=class Study extends Plugin{
    if(active!==w.getMostRecentLeaf()||active?.view.file!==origin)return
    const matches=l=>l.view.file===file||(l.isDeferred&&l.getViewState().state?.file===file.path)
    const open=origin===file&&active.view.getViewType()==="markdown"?active:w.getLeavesOfType("markdown").find(matches)
-   const leaf=open||w.getLeaf(false)
+   const leaf=open||(active?.view?.getViewType?.()==="study-view-area-v2"?w.getLeaf("tab"):w.getLeaf(false))
    if(open){
     // A restored background tab can have its file path but no Markdown view yet.
     if(leaf.isDeferred){
@@ -2091,7 +2091,9 @@ module.exports=class Study extends Plugin{
   const pending=this.s.pendingRules
   if(this.dead||!pending)return
   const t=localText(this),before=pending.before,current=matchingRules(this.s.options)
-  const banner=this.ruleBanner??=el(this.bar.ownerDocument.body,"xr-rule-banner",null,"section")
+  if(!this.dock||!this.studyVisible)return
+  const banner=this.ruleBanner??=el(this.dock,"xr-rule-banner",null,"section")
+  this.dock.prepend(banner)
   banner.replaceChildren()
   banner.lang=this.guideLang
   banner.setAttribute("aria-label",t("题目识别规则","Question matching"))
@@ -2159,18 +2161,7 @@ module.exports=class Study extends Plugin{
   })
   back.focus({preventScroll:true})
  }
- async openPreferences(){
-  const setting=this.app.setting
-  try{
-   if(this.settingsTab&&typeof setting?.open==="function"&&typeof setting.openTabById==="function"){
-    await setting.open()
-    await setting.openTabById(this.manifest.id)
-    return
-   }
-  }catch{/* The plugin tab remains accessible from Obsidian settings. */}
-  const name=this.manifest.name
-  if(Notice)new Notice(localText(this)("请在 Obsidian 设置中选择「"+name+"」。","Open Obsidian Settings and select "+name+" under Community plugins."))
- }
+ async openPreferences(){return this.studyArea?.settings("recall")}
  async showSpaceDemo(){
   if(this.openingDemo)return
   this.openingDemo=true
@@ -2345,51 +2336,61 @@ module.exports=class Study extends Plugin{
   sub.addItem(it=>it.setTitle(t("忽略","Ignore")).onClick(()=>this.assign(path,folder,0)))
   sub.addItem(it=>it.setTitle(t("跟随默认设置","Use default group")).onClick(()=>this.assign(path,folder,null)))
  }
- panels(p){
-  const head=el(p,"xr-group-head")
-  const zh=this.guideLang==="zh"
-  el(head,"",zh?"背诵组":"Review groups","span")
-  settingsEntry(this,head)
-  keyboardButton(head,"xr-new",zh?"＋ 新建组":"＋ New group",()=>this.editGroup())
-  const hide=keyboardButton(head,"xr-link xr-hide-study",zh?"收起":"Hide",()=>{
-   if(this.studyVisible)this.toggleStudyView()
-  })
-  hide.title=zh?"收起学习视图，在状态栏重新打开":"Hide study view. Reopen it from the status bar."
-  hide.setAttribute("aria-label",hide.title)
-  const list=el(p,"xr-decks")
-  for(const deck of this.s.decks)this.panel(list,deck)
- }
- panel(p,deck){
-  const cs=this.items.filter(c=>c.members.includes(deck.id))
+ renderDock(){
+  if(!this.dock||this.dead||!this.studyVisible)return
+  const path=this.app.workspace.getActiveFile?.()?.path||this.lastStudyNote
+  if(path?.endsWith(".md"))this.lastStudyNote=path
+  const selected=this.s.decks.find(g=>g.id===this.chosenDeck)||this.s.decks[0]
+  const key=JSON.stringify([this.version,this.guideLang,path,!!this.error,selected?.id,!!this.showingDecks])
+  if(this.dockKey===key)return
+  this.dockKey=key
+  const t=localText(this)
+  const container=this.dock
+  container.querySelector(".xr-study-panel")?.remove()
+  const block=el(container,"xr-study-panel")
+  const ui=studyTools(block,setIcon)
+  const active=this.idx.get(this.lastStudyNote)
+  const choose=deck=>{
+   this.chosenDeck=deck.id;setGuidePref(this,"selected-deck",deck.id)
+   this.showingDecks=false;this.renderDock()
+  }
+  const list=show=>{this.showingDecks=show;this.renderDock()}
+  const caption=t("背诵组","Review groups")
+  this.routeStudy?.(this.showingDecks?caption:null,()=>list(false))
+  if(this.error)el(block,"xr-pref-error",t("进度未保存，请检查文件权限","Progress not saved. Check file permissions."))
+  if(this.showingDecks){
+   const head=ui.el(block,"sv-kind")
+   if(active?.qs?.length&&!active.blocked){
+    ui.button(head,"sv-action",t("本篇分组","Group this note"),()=>this.showGroup("pick",null,active),"folder-input")
+   }
+   ui.button(head,"sv-action sv-tail",t("新建组","New group"),()=>this.editGroup(null,active?.qs?.length?active:null),"plus")
+   for(const deck of this.s.decks){
+    const row=ui.el(block,"sv-branch-line sv-branch")
+    const {n,d}=this.stats(this.items.filter(c=>c.members.includes(deck.id)))
+    const btn=ui.button(row,"sv-option sv-grow"+(selected?.id===deck.id?" sv-active":""),deck.name,()=>choose(deck))
+    ui.el(btn,"sv-num",d+" / "+n,"span")
+    ui.symbol(row,"pencil",t("编辑分组","Edit group")+" · "+deck.name,()=>this.editGroup(deck))
+   }
+   return
+  }
+  ui.section(t("背诵","Review"),"book-open")
+  if(!selected){
+   ui.button(block,"sv-alt sv-full",t("新建背诵组","New review group"),()=>this.editGroup(null,active),"plus")
+   return
+  }
+  const cs=this.items.filter(c=>c.members.includes(selected.id))
   const {n,d,rounds}=this.stats(cs)
-  const pair=el(p,"xr-deck-pair")
-  const box=keyboardButton(pair,"xr-block","",()=>this.editGroup(deck))
-  const zh=this.guideLang==="zh"
-  box.title=zh?"管理「"+deck.name+"」 · "+cs.length+" 章 · 剩 "+(n-d)+" 题":
-   "Manage "+deck.name+" · "+cs.length+" notes · "+(n-d)+" left"
-  box.setAttribute("aria-label",box.title)
-  const row=el(box,"xr-row",null,"span")
-  el(row,"xr-title",deck.name,"span")
-  el(row,"xr-count",d+" / "+n+"　"+(n?Math.round(d/n*100):0)+"%","span")
-  el(row,"xr-manage",zh?"管理":"Manage","span")
-  const shuffle=keyboardButton(pair,"xr-shuffle","⇄",()=>this.randomReview(deck.id))
-  shuffle.title=zh?"在「"+deck.name+"」中随机跳题":"Jump to a random question in "+deck.name
-  shuffle.setAttribute("aria-label",shuffle.title)
-  if(setIcon){shuffle.textContent="";setIcon(shuffle,"shuffle");if(!shuffle.firstChild)shuffle.textContent="⇄"}
-  const track=el(box,"xr-track",null,"span")
-  styleChecks(track,this.s.options.appearance)
-  rounds.forEach((a,j)=>{
-   const fill=el(track,"xr-fill",null,"span")
-   fill.style.width=(n?100*a/n:0)+"%"
-   fill.style.background=colors[j]
-   if(j>0&&a>0&&a<rounds[j-1])fill.classList.add("xr-edge")
-  })
- }
- countSection(c,h){
-  const qs=c.qs.filter(q=>q.sectionLine===h.line)
-  if(!qs.length)return ""
-  const {n,d}=this.stats([{qs}])
-  return d+"/"+n
+  const track=ui.progress(selected.name,d,n,()=>list(true),caption+" · "+selected.name,true)
+  const info=rounds.map((k,j)=>(this.guideLang==="zh"?"第 "+(j+1)+" 遍":"Pass "+(j+1))+" "+k+"/"+n)
+  track.title+=(n?"　"+info.join("　"):"")
+  if(n){
+   for(const j of [1,2])if(rounds[j]){
+    const fill=ui.el(track,"sv-fill xr-layer-"+j,null,"span")
+    fill.style.width=100*rounds[j]/n+"%"
+   }
+  }
+  if(n)ui.button(block,"sv-alt sv-full",t("随机抽背","Random review"),()=>this.randomReview(selected.id),"shuffle")
+  else ui.button(block,"sv-alt sv-full",t("添加背诵笔记","Add notes"),()=>this.editGroup(selected),"plus")
  }
  goToPeer(q,box,editor){
   if(!q.conflict||!this.valid(q))return
@@ -2428,7 +2429,6 @@ module.exports=class Study extends Plugin{
  }
  paint(){
   if(this.dead||this.studyVisible===false)return
-  const t=localText(this)
   this.obs.disconnect()
   const w=this.app.workspace
   const watch=new Set()
@@ -2440,31 +2440,14 @@ module.exports=class Study extends Plugin{
    node=el(p,cls,null,cls==="xr-inline"||cls==="xr-section-count"?"span":"div");node.xrKey=key;if(before)p.insertBefore(node,before);fn(node)
   }
   const signature=this.version+"|"+this.guideLang+"|"
-  for(const l of w.getLeavesOfType("file-explorer")){
-   const root=l.view.containerEl;if(!root)continue
-   const host=root.querySelector(".nav-files-container")?.parentElement||l.view.contentEl||root
-   watch.add(root)
-   const scroll=host.querySelector(".xr-decks")?.scrollTop||0
-   sync(host,"xr-totals",signature,p=>{this.panels(p);p.querySelector(".xr-decks").scrollTop=scroll})
-   for(const f of root.querySelectorAll(".nav-file-title[data-path]")){
-    const c=this.idx.get(f.dataset.path),g=c?.qs.length&&this.group(c)
-    f.classList.toggle("xr-muted",!!c?.qs.length&&!g)
-    sync(f,"xr-badge",g?signature+c.id:null,p=>{
-     const {n,d}=this.stats([c]);p.textContent=d+"/"+n;p.title=t("已背 "+d+" · 剩余 "+(n-d),d+" done · "+(n-d)+" left")
-     if(n&&n===d)p.classList.add("xr-full")
-    })
-   }
-  }
-  const current=w.getActiveFile()?.path
+  this.renderDock()
   const {prefixes}=matchingRules(this.s.options)
   const prefixKey=JSON.stringify(prefixes)
-  let status=""
   for(const leaf of w.getLeavesOfType("markdown")){
    const view=leaf.view,root=view.contentEl;if(!root)continue
    const c=this.idx.get(view.file?.path),g=c?.def,reading=view.getMode()==="preview"
    root.classList.toggle("xr-study",!!(g&&c.qs.length))
    watch.add(root)
-   if(c&&g&&c.qs.length&&c.path===current){const {n,d}=this.stats([c]);status=t("本章  "+d+" / "+n+"　剩 "+(n-d)+" 题",d+" / "+n+" · "+(n-d)+" left")}
    if(!reading)continue
    if(root.xrPrefixKey!==prefixKey){
     for(const node of root.querySelectorAll(".markdown-preview-view .xr-qline")){
@@ -2508,59 +2491,30 @@ module.exports=class Study extends Plugin{
     if(row)this.targets.set(h,{c,row})
     else this.targets.delete(h)
     const q=row?.key?row:null
-    if(level===2){
-     const count=row&&g?this.countSection(c,row):""
-     sync(h,"xr-section-count",count||null,p=>{p.textContent=count})
-    }
     h.classList.toggle("xr-question",!!(g&&q))
     h.classList.toggle("xr-dim",!!(g&&q&&(this.mark(q)||this.skipped(q))))
     sync(h,"xr-inline",g&&q?JSON.stringify([q.key,q.line,signature,this.mark(q),this.skipped(q),this.overall(q)]):null,p=>this.controls(p,q))
    }
   }
-  for(const leaf of w.getLeavesOfType("outline")){
-   const root=leaf.view?.contentEl||leaf.view?.containerEl?.querySelector(".view-content")
-   if(!root||root.classList.contains("markdown-view"))continue
-   watch.add(root)
-   const c=this.idx.get(leaf.view.file?.path||current)
-   const titles=[...root.querySelectorAll(".tree-item-self")]
-   const headings=c?.entries.filter(r=>r.level)||[]
-   for(const [pos,node] of titles.entries()){
-    const title=node.querySelector(".tree-item-inner")?.textContent
-    const possible=headings.filter(x=>x.title===tidy(title))
-    const h=possible.length===1?possible[0]:titles.length===headings.length?headings[pos]:null
-    const count=c?.def&&h?.level===2&&!c.quizLabels?.has("2 "+h.title)&&tidy(title)===h.title?this.countSection(c,h):""
-    sync(node,"xr-section-count",count||null,p=>{p.textContent=count})
-   }
-  }
-  const text=this.error?t("进度未保存，请检查文件权限","Could not save progress. Check file permissions."):status
-  const active=this.idx.get(current)
-  sync(this.bar,"xr-foot",active&&(active.qs.length||active.manual)?signature+active.id+text:null,p=>{
-   if(text||active.blocked)el(p,"",text||t("已忽略","Ignored"),"span")
-   if(active.blocked)return
-   const names=this.s.decks.filter(g=>active.members.includes(g.id)).map(g=>g.name)
-   const button=keyboardButton(p,"xr-open",names.length?names[0]+(names.length>1?" +"+(names.length-1):"")+" ⌄":t("加入背诵组","Add to group"),()=>this.quickGroup())
-   button.title=names.length?t("当前分组 · ","Groups · ")+names.join(t("、",", ")):t("选择背诵组","Choose a group")
-   button.setAttribute("aria-label",button.title)
-  })
   for(const r of watch)this.obs.observe(r,{childList:true,subtree:true})
  }
  onunload(){
   this.dialog?.close()
   this.ruleBanner?.remove()
   this.settingsTab?.hide()
+  this.lookTab?.hide()
   this.guideBlocks.clear()
   this.cancelTarget?.()
   this.dead=true
   this.app.workspace.trigger?.("study-view:recall-v1",false)
   this.clearStudyControls()
-  this.studyToggle?.remove()
+  this.studyArea?.dispose()
  }
  clearStudyControls(){
-  const win=this.bar.ownerDocument?.defaultView
+  const win=this.document?.defaultView
   if(this.dead)win?.clearTimeout(this.wait)
   win?.cancelAnimationFrame?.(this.frame)
   this.frame=null
-  this.bar.querySelector(".xr-foot")?.remove()
   this.targets=new WeakMap()
   this.obs.disconnect()
   for(const doc of this.reviewDocuments()){
@@ -2572,4 +2526,499 @@ module.exports=class Study extends Plugin{
     .forEach(e=>{if(!e.closest(".cm-editor"))e.classList.remove("xr-muted","xr-dim","xr-question")})
   }
  }
+}
+
+// The first provider in this workspace owns the native view and setting tab.
+// Peers contribute their own controls. Neither plugin imports the other,
+// reads its data, or needs to be installed first.
+function joinStudyArea(plugin,api,part){
+  const w=plugin.app.workspace;
+  let host,owned,ended=false;
+  const listen=(event,fn)=>{if(w?.on)plugin.registerEvent(w.on(event,fn))};
+  function connect(){
+    if(ended||host)return;
+    w?.trigger?.('study-view:surface-v2',surface=>{host=surface});
+    if(!host)host=owned=studySurface(plugin,api,part);
+    host.add(part);
+  }
+  listen('study-view:surface-v2',reply=>{
+    if(owned&&!ended&&typeof reply==='function')reply(owned);
+  });
+  listen('study-view:release-v2',former=>{
+    if(!ended&&host===former){host=null;queueMicrotask(connect)}
+  });
+  connect();
+  return {
+    sync(){if(!ended)host?.sync()},
+    show(){if(!ended)return host?.show()},
+    settings(page=part.id){if(!ended)return host?.settings(page)},
+    dispose(){
+      if(ended)return;
+      ended=true;
+      if(owned){
+        owned.destroy();
+        w?.trigger?.('study-view:release-v2',owned);
+      }else host?.remove(part);
+      host=owned=null;
+    }
+  };
+}
+
+function studySurface(plugin,api,primary){
+  const {app}=plugin,w=app.workspace;
+  const {ItemView,PluginSettingTab,setIcon,Menu,Notice}=api;
+  const type='study-view-area-v2',parts=new Map();
+  const doc=w?.containerEl?.ownerDocument||globalThis.document;
+  const t=(zh,en)=>primary.language?.()==='en'?en:zh;
+  const ordered=()=>[...parts.values()].sort((a,b)=>a.order-b.order);
+  const title=()=>t('学习区','Study');
+  const changedSize=()=>{if(view?.contentEl)view.contentEl.style.setProperty('--sv-size',fontSize+'px')};
+  let dead=false,ready=false,view=null,tab,operation=Promise.resolve(),closeTimer;
+  let alternative=null,watch,requested=false;
+  const leaves=()=>w?.getLeavesOfType?.(type)||[];
+  const listen=(event,fn)=>{if(w?.on)plugin.registerEvent(w.on(event,fn))};
+  function pref(name,value){
+    const k='study-view:'+name+':v2';
+    try{
+      if(value===undefined)return app.loadLocalStorage?app.loadLocalStorage(k):
+        JSON.parse(doc.defaultView.localStorage.getItem(app.vault.getName()+':'+k));
+      if(app.saveLocalStorage)app.saveLocalStorage(k,value);
+      else doc.defaultView.localStorage.setItem(app.vault.getName()+':'+k,JSON.stringify(value));
+    }catch{/* The controls still work without local preferences. */}
+  }
+  function elem(parent,tag,cls,text){
+    const el=parent.ownerDocument.createElement(tag);
+    el.className=cls;
+    if(text!=null)el.textContent=text;
+    parent.appendChild(el);
+    return el;
+  }
+  function button(parent,cls,label,click,icon){
+    const b=elem(parent,'button',cls,icon?'':label);
+    b.type='button';b.title=label;b.setAttribute('aria-label',label);
+    if(icon){setIcon?.(b,icon);if(!b.firstChild)b.textContent=label}
+    b.onclick=e=>{if(!dead)click(e)};
+    return b;
+  }
+  function describe(leaf){
+    const root=leaf?.getRoot?.(),group=leaf?.parent;
+    if(!root||!group)return null;
+    const side=root===w.leftSplit?'left':root===w.rightSplit?'right':root===w.rootSplit?'below':'window';
+    const where={side};
+    if(side==='window'){
+      const win=leaf.view?.containerEl?.ownerDocument?.defaultView;
+      if(win&&win!==doc?.defaultView&&win.outerWidth>=260&&win.outerHeight>=240){
+        where.width=win.outerWidth;where.height=win.outerHeight;
+      }
+      return where;
+    }
+    const tabs=group.children||[],split=group.parent,groups=split?.children||[],i=groups.indexOf(group);
+    if(tabs.length>1){
+      where.tab=tabs.find(x=>x!==leaf)?.id;
+    }else if(i>=0){
+      const other=groups[i-1]||groups[i+1];
+      where.near=other?.children?.[0]?.id;
+      where.before=i===0;
+      where.direction=split.direction;
+      if(group.dimension>0&&group.dimension<100)where.percent=group.dimension;
+    }
+    return where;
+  }
+  let position=pref('position')||{side:'window'};
+  function remember(leaf){
+    const where=describe(leaf);
+    if(!where||dead||JSON.stringify(where)===JSON.stringify(position))return;
+    position=where;pref('position',where);
+  }
+  function newLeaf(where){
+    if(where.side==='window'&&w.openPopoutLeaf){
+      try{
+        const width=Math.min(1100,Math.max(298,Number(where.width)||360));
+        const height=Math.min(1100,Math.max(320,Number(where.height)||410));
+        return w.openPopoutLeaf({size:{width,height}});
+      }catch{/* The desktop host can disable separate windows. */}
+    }
+    const sibling=w.getLeafById?.(where.near||where.tab||'');
+    const side=where.side==='right'?w.rightSplit:where.side==='below'?w.rootSplit:w.leftSplit;
+    if(sibling?.parent&&sibling.getRoot?.()===side&&sibling.view?.getViewType?.()!==type){
+      if(where.tab&&w.createLeafInTabGroup)return w.createLeafInTabGroup(sibling.parent);
+      if(where.near&&w.createLeafBySplit&&['horizontal','vertical'].includes(where.direction))
+        return w.createLeafBySplit(sibling,where.direction,!!where.before);
+    }
+    if(where.side==='right')return w.getRightLeaf?.(true);
+    if(where.side==='below'){
+      const note=w.getMostRecentLeaf?.(w.rootSplit);
+      if(note&&note.view?.getViewType?.()!==type&&w.createLeafBySplit)
+        return w.createLeafBySplit(note,'horizontal',false);
+    }
+    return w.getLeftLeaf?.(true);
+  }
+  function resize(leaf,where){
+    const g=leaf?.parent,split=g?.parent,list=split?.children||[];
+    if(where.tab||where.side==='window'||list.length!==2||!list.includes(g)||g.children?.length!==1)return;
+    const other=list.find(x=>x!==g);
+    if(!g.setDimension||!other?.setDimension)return;
+    const n=Math.max(12,Math.min(88,Number(where.percent)||42));
+    g.setDimension(n);other.setDimension(100-n);split.recomputeChildrenDimensions?.();
+  }
+  async function show(where,force){
+    if(dead||!ready||!ItemView||!plugin.registerView)return;
+    const existing=leaves().slice();
+    if(!primary.visible()){
+      if(existing.length)remember(existing[0]);
+      for(const leaf of existing)leaf.detach();
+      return;
+    }
+    let leaf=existing[0];
+    if(!leaf||where){
+      const location=where||position;
+      const next=newLeaf(location);
+      if(!next)throw Error('No study pane');
+      try{
+        await next.setViewState({type,active:false});
+        if(next.view?.getViewType?.()!==type)throw Error('Could not create study pane');
+        if(dead){if(next.view===view)next.detach();return}
+        leaf=next;
+        resize(leaf,location);
+        force=true;
+      }catch(error){
+        if(next.view?.getViewType?.()===type||next.view?.getViewType?.()==='empty')next.detach();
+        throw error;
+      }
+    }
+    if(leaf.isDeferred&&leaf.loadIfDeferred)await leaf.loadIfDeferred();
+    if(force)await w.revealLeaf?.(leaf);
+    if(dead)return;
+    for(const old of existing)if(old!==leaf&&old.view?.getViewType?.()===type)old.detach();
+    if(force)remember(leaf);
+  }
+  function schedule(where,force=false){
+    operation=operation.then(()=>show(where,force)).catch(()=>{
+      if(!dead&&Notice)new Notice(t('学习区未能打开，请点左侧「学习」重试。','Could not open Study. Use the Study button to try again.'));
+    });
+    return operation;
+  }
+  function activate(){
+    if(dead)return;
+    const current=leaves()[0];
+    if(ItemView&&plugin.registerView&&primary.visible()&&(!current||current.getRoot?.()?.collapsed||current.parent?.activeLeaf&&current.parent.activeLeaf!==current)){
+      schedule(null,true);return;
+    }
+    primary.toggle();
+  }
+  function moveMenu(e){
+    if(!Menu)return;
+    const menu=new Menu();
+    for(const [side,icon,label] of [
+      ['window','picture-in-picture-2',t('独立浮窗','Separate window')],
+      ['left','panel-left',t('文件列表下方','Below file explorer')],
+      ['right','panel-right',t('右侧栏','Right sidebar')],
+      ['below','panel-bottom',t('笔记下方','Below current note')]
+    ])menu.addItem(item=>{
+      item.setTitle(label).setIcon(icon).onClick(()=>{if(!dead&&primary.visible())schedule({side},true)});
+      item.setChecked?.(describe(view?.leaf)?.side===side);
+    });
+    menu.showAtMouseEvent(e);
+  }
+
+  // The left launcher remains available even when all study controls are off.
+  const ribbon=plugin.addRibbonIcon?.('book-open-check',title(),activate);
+  if(ribbon){
+    ribbon.classList.add('sv-launcher');
+    ribbon.setAttribute('role','button');ribbon.tabIndex=0;
+    elem(ribbon,'span','sv-launcher-text',t('学习','Study'));
+    ribbon.onkeydown=e=>{
+      if((e.key==='Enter'||e.key===' ')&&!e.repeat){e.preventDefault();e.stopPropagation();activate()}
+    };
+  }
+  const appearance=pref('look')||{};
+  let size=[16,19,22].includes(appearance.size)?appearance.size:19;
+  let fontSize=[13,14,15,16].includes(appearance.fontSize)?appearance.fontSize:14;
+  let color=/^#[0-9a-f]{6}$/i.test(appearance.color)?appearance.color:null;
+  function decorate(node){
+    if(!node)return;
+    const state=primary.visible();
+    node.setAttribute('aria-expanded',String(state));
+    node.setAttribute('aria-label',state?t('收起学习区','Hide Study'):t('打开学习区','Open Study'));
+    node.style?.setProperty?.('--sv-icon-size',size+'px');
+    if(color){
+      const [r,g,b]=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255).map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4);
+      node.style?.setProperty?.('--sv-bg',color);
+      node.style?.setProperty?.('--sv-ink',.2126*r+.7152*g+.0722*b>.179?'#141414':'white');
+    }else{
+      node.style?.removeProperty?.('--sv-bg');
+      node.style?.removeProperty?.('--sv-ink');
+    }
+  }
+  function launcher(){
+    if(dead)return;
+    decorate(ribbon);
+    if(!doc?.body||!ready)return;
+    const missing=!ribbon||ribbon.isConnected===false||ribbon.getClientRects?.().length===0||
+      ribbon.getBoundingClientRect?.().width===0;
+    if(missing){
+      if(!alternative){
+        alternative=button(doc.body,'sv-launcher sv-fallback',title(),activate,'book-open-check');
+        if(setIcon)elem(alternative,'span','sv-launcher-text',t('学习','Study'));
+      }
+      decorate(alternative);
+    }else{alternative?.remove();alternative=null}
+  }
+  function lookSettings(root){
+    const box=elem(root,'section','sv-look');
+    const head=elem(box,'div','sv-pref-line');
+    elem(head,'h3','',t('学习按钮','Study button'));
+    const row=elem(box,'div','sv-pref-line');
+    const preview=elem(row,'div','sv-launcher sv-preview');
+    setIcon?.(preview,'book-open-check');elem(preview,'span','sv-launcher-text',t('学习','Study'));
+    const sizes=elem(row,'div','sv-segments');
+    const buttons=[[16,t('小','S')],[19,t('中','M')],[22,t('大','L')]].map(([n,name])=>
+      [n,button(sizes,'sv-segment',name,()=>{size=n;apply(true)})]);
+    const field=elem(row,'label','sv-color',t('颜色','Color'));
+    const input=elem(field,'input','');input.type='color';input.setAttribute('aria-label',t('按钮颜色','Button color'));
+    const apply=save=>{
+      for(const [n,b] of buttons)b.setAttribute('aria-pressed',String(size===n));
+      input.value=color||'#8564ed';
+      decorate(preview);launcher();
+      changedSize();if(save)pref('look',{size,color,fontSize});
+    };
+    const font=elem(box,'label','sv-pref-line',t('学习区字号','Study font size'));
+    const select=elem(font,'select','dropdown');
+    for(const n of [13,14,15,16])elem(select,'option','',n+' px').value=String(n);
+    select.value=String(fontSize);
+    select.onchange=()=>{fontSize=Number(select.value);apply(true)};
+    button(head,'sv-text-button',t('恢复默认','Reset'),()=>{color=null;size=19;fontSize=14;select.value='14';apply(true)});
+    input.oninput=()=>{color=input.value;apply(false)};
+    input.onchange=()=>{color=input.value;apply(true)};
+    apply(false);
+  }
+  if(ItemView&&plugin.registerView){
+    class StudyView extends ItemView{
+      constructor(leaf){super(leaf);this.canDropAnywhere=true;this.childrenByPart=new Map()}
+      getViewType(){return type}
+      getDisplayText(){return title()}
+      getIcon(){return 'book-open-check'}
+      async onOpen(){
+        if(dead)return;
+        clearTimeout(closeTimer);
+        view=this;
+        const root=this.contentEl;
+        root.classList.add('sv-panel');
+        root.replaceChildren();
+        const head=elem(root,'div','sv-header');
+        changedSize();
+        this.backButton=button(head,'sv-icon sv-back',t('返回','Back'),()=>this.route?.back?.(),'arrow-left');
+        this.backButton.hidden=true;
+        this.heading=elem(head,'strong','sv-title',title());
+        if(Menu)button(head,'sv-icon sv-move',t('移动学习区','Move Study'),moveMenu,'panels-top-left');
+        button(head,'sv-icon sv-settings',t('学习区设置','Study settings'),()=>settings(),'settings');
+        button(head,'sv-icon sv-fold',t('收起学习区','Hide Study'),()=>{
+          if(primary.visible())primary.toggle();
+        },'chevron-down');
+        this.body=elem(root,'div','sv-sections');
+        this.reconcile();
+      }
+      navigate(part,label,back){
+        if(!this.body||dead)return;
+        if(!label&&part&&this.route&&this.route.part!==part)return;
+        this.route=label?{part,label,back}:null;
+        this.backButton.hidden=!label;
+        this.heading.textContent=label||title();
+        this.body.classList.toggle('sv-detail',!!label);
+        for(const [p,x] of this.childrenByPart)x.node.hidden=!!label&&p!==part;
+      }
+      reconcile(){
+        if(!this.body)return;
+        for(const [p,x] of this.childrenByPart)if(parts.get(p.id)!==p){
+          x.release?.();x.node.remove();this.childrenByPart.delete(p);
+          if(this.route?.part===p)this.navigate(null);
+        }
+        for(const p of ordered())if(!this.childrenByPart.has(p)){
+          const node=elem(this.body,'section','sv-section sv-'+p.id);
+          node.style.order=String(p.order);node.setAttribute('aria-label',p.name());
+          // Keep keyboard traversal aligned with the visible order even
+          // when the quiz provider registers after the review provider.
+          const after=ordered().find(x=>x.order>p.order&&this.childrenByPart.has(x));
+          if(after)this.body.insertBefore(node,this.childrenByPart.get(after).node);
+          const x={node};
+          this.childrenByPart.set(p,x);
+          node.hidden=!!this.route&&this.route.part!==p;
+          x.release=p.mount(node,(label,back)=>this.navigate(p,label,back));
+        }
+      }
+      async onClose(){
+        for(const {release} of this.childrenByPart.values())release?.();
+        this.childrenByPart.clear();
+        this.body=null;
+        if(view!==this)return;
+        view=null;
+        clearTimeout(closeTimer);
+        // A move, workspace restore or host hand-off can close one view and
+        // mount the next before the workspace has finished updating its tree.
+        if(!dead)closeTimer=setTimeout(()=>{
+          if(!dead&&ready&&w.layoutReady!==false&&!view&&!leaves().length&&primary.visible())primary.toggle();
+        },100);
+      }
+    }
+    plugin.registerView(type,leaf=>new StudyView(leaf));
+  }
+
+  if(PluginSettingTab&&plugin.addSettingTab){
+    class AreaSettings extends PluginSettingTab{
+      constructor(){
+        super(app,plugin);this.name=title();this.icon='book-open-check';
+        this.mounted=new Map();this.pages=new Map();
+      }
+      display(){
+        if(dead)return;
+        if(!this.layout||!this.containerEl.contains(this.layout)){
+          this.hide();
+          this.containerEl.replaceChildren();
+          this.layout=elem(this.containerEl,'div','sv-prefs');
+          const top=elem(this.layout,'div','sv-pref-head');
+          elem(top,'h2','',title());
+          this.nav=elem(top,'div','sv-segments');
+          this.nav.setAttribute('role','group');this.nav.setAttribute('aria-label',title());
+          this.look=elem(this.layout,'div','sv-page sv-appearance');
+          lookSettings(this.look);
+          this.pages.set('look',this.look);
+        }
+        this.reconcile();
+      }
+      reconcile(){
+        if(!this.layout)return;
+        for(const [p,x] of this.mounted)if(parts.get(p.id)!==p){
+          x.release?.();x.node.remove();x.look.remove();this.mounted.delete(p);this.pages.delete(p.id);
+        }
+        for(const p of ordered())if(!this.mounted.has(p)){
+          const node=elem(this.layout,'div','sv-page sv-options-'+p.id);
+          const look=elem(this.look,'div','sv-appearance-'+p.id);
+          this.pages.set(p.id,node);
+          this.mounted.set(p,{node,look,release:p.preferences(node,look,this)});
+        }
+        this.nav.replaceChildren();
+        this.triggers=new Map();
+        for(const [id,label] of [...ordered().map(p=>[p.id,p.name()]),['look',t('个性化','Appearance')]]){
+          this.triggers.set(id,button(this.nav,'sv-segment',label,()=>this.select(id)));
+        }
+        this.select(this.request||this.page||ordered()[0]?.id);
+        this.request=null;
+      }
+      select(id){
+        this.page=this.pages.has(id)?id:ordered()[0]?.id||'look';
+        for(const [key,node] of this.pages)node.hidden=key!==this.page;
+        for(const [key,b] of this.triggers)b.setAttribute('aria-pressed',String(key===this.page));
+        this.containerEl.scrollTop=0;
+      }
+      hide(){
+        for(const {release} of this.mounted.values())release?.();
+        this.mounted.clear();this.pages.clear();this.layout=null;
+      }
+    }
+    plugin.addSettingTab(tab=new AreaSettings());
+  }
+  async function settings(id){
+    if(dead)return;
+    try{
+      if(tab&&app.setting?.openTabById){
+        tab.request=id;
+        await app.setting.open();
+        if(dead)return;
+        await app.setting.openTabById(tab.id);
+        if(id&&tab.layout)tab.select(id);
+        tab.request=null;
+        return;
+      }
+    }catch{/* The native settings list is still reachable. */}
+    if(Notice)new Notice(t('请从 Obsidian 设置中打开「学习区」。','Open Study in Obsidian settings.'));
+  }
+  function refresh(){
+    view?.reconcile();tab?.reconcile();launcher();
+  }
+  function sync(){
+    if(dead)return;
+    launcher();
+    const now=primary.visible();
+    if(now!==requested){requested=now;schedule(null,now)}
+  }
+  listen('layout-change',()=>{
+    if(!dead&&ready){launcher();if(view?.leaf&&primary.visible())remember(view.leaf)}
+  });
+  function begin(){
+    if(dead)return;
+    ready=true;
+    const Observer=doc?.defaultView?.ResizeObserver;
+    if(Observer&&ribbon){
+      watch=new Observer(launcher);
+      watch.observe(ribbon);
+    }
+    requested=primary.visible();
+    launcher();schedule();
+  }
+  if(w?.onLayoutReady)w.onLayoutReady(begin);else begin();
+  return {
+    sync,settings,show:()=>schedule(null,true),
+    add(p){parts.set(p.id,p);refresh()},
+    remove(p){if(parts.get(p.id)===p){parts.delete(p.id);refresh()}},
+    destroy(){
+      dead=true;clearTimeout(closeTimer);watch?.disconnect();
+      alternative?.remove();ribbon?.remove?.();
+      parts.clear();view?.reconcile();tab?.hide();
+      for(const leaf of leaves().slice())if(leaf.view?.getViewType?.()===type)leaf.detach();
+    }
+  };
+}
+
+// Implemented locally in both packages so either may be installed on its own.
+function studyTools(root,icons){
+  const el=(parent,cls,label,tag='div')=>{
+    const node=parent.ownerDocument.createElement(tag);
+    node.className=cls;
+    if(label!=null)node.textContent=label;
+    parent.appendChild(node);
+    return node;
+  };
+  const icon=(parent,id,cls='')=>{
+    const node=el(parent,'sv-symbol '+cls,null,'span');
+    icons?.(node,id);
+    node.setAttribute('aria-hidden','true');
+    return node;
+  };
+  const button=(parent,cls,name,fn,id)=>{
+    const b=el(parent,cls,null,'button');
+    b.type='button';
+    if(id)icon(b,id);
+    if(name)el(b,'sv-label',name,'span');
+    b.onclick=e=>{e.preventDefault();e.stopPropagation();fn(e)};
+    return b;
+  };
+  const symbol=(parent,id,name,fn)=>{
+    const b=button(parent,'sv-icon',null,fn,id);
+    b.title=name;b.setAttribute('aria-label',name);
+    return b;
+  };
+  const section=(title,id)=>{
+    const row=el(root,'sv-kind');
+    icon(row,id);el(row,'sv-kind-name',title,'strong');
+    return row;
+  };
+  function progress(name,done,total,action,tip,green=false){
+    const line=el(root,'sv-bank-line');
+    if(action){
+      const pick=button(line,'sv-bank-pick',name,action);
+      pick.title=tip||name;icon(pick,'chevron-down');
+    }else el(line,'sv-bank-static',name,'strong');
+    const count=el(line,'sv-count',done+' / '+total,'span');
+    const pct=total?100*done/total:0;
+    const track=el(root,'sv-meter'+(green?' sv-green':''));
+    track.setAttribute('role','progressbar');
+    track.setAttribute('aria-label',name);
+    track.setAttribute('aria-valuenow',String(Math.round(pct)));
+    track.setAttribute('aria-valuetext',count.textContent);
+    track.title=count.title=count.textContent+' · '+Math.round(pct)+'%';
+    const fill=el(track,'sv-fill',null,'span');
+    fill.style.width=pct+'%';
+    return track;
+  }
+  return {el,icon,button,symbol,section,progress};
 }

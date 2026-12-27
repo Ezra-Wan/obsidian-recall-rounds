@@ -4,7 +4,7 @@
 
 Fold the answer under a heading, say it from memory, then open it to see what you missed. **Recall Rounds adds three small checkboxes to each question in your Obsidian notes.** The first checkmark tells you which questions you’ve covered. The other two show how often you’ve come back to them.
 
-![A study note with checkmarks beside the questions and progress for each note and review group in the sidebar](images/review-en.png)
+![Version 3.3.0 checkmark example. Version 3.4.0 shows progress in Study.](images/review-en.png)
 
 You can go straight down the page or ask for a random question across several chapters. You decide when to review and when to check a box. There’s no daily queue.
 
@@ -28,17 +28,17 @@ The Moon takes as long to turn once on its axis as it does to orbit Earth.
 Yes. At new moon, the far side faces the Sun.
 ```
 
-In **Reading view** or **Live Preview**, fold the first heading with the arrow next to it. Try to answer before you expand it. Click the first box and a new note’s count goes from **0/2 to 1/2**. When you revisit the same question, click the next box. The count stays at **1/2** because you’ve still covered just one of the two questions. Click the rightmost checkmark to undo one review.
+In **Reading view** or **Live Preview**, fold the first heading with the arrow next to it. Try to answer before you expand it. If these are the only two questions in your group, clicking the first box changes its progress from **0/2 to 1/2**. When you revisit the same question, click the next box. The count stays at **1/2** because you’ve still covered just one of the two questions. Click the rightmost checkmark to undo one review.
 
-**Want to read without the review controls?** Click **Hide** beside **Review groups** or click **Study view** in the status bar. Click **Study view** again to restore the groups, progress bars, and checkboxes. You can also run **Toggle study view** from the command palette. Compatible practice plugins in this vault follow this switch. Each plugin keeps its own review history.
+**Want to read without the review controls?** Click **Study** on the left to hide or restore the window and the checkboxes. You can also run **Toggle Study**. The window opens separately by default. Use the move button to dock it. If the companion quiz plugin is installed, both plugins share the window and settings tab. Each keeps its own history.
 
-**Already have a vault full of notes?** By default, H3 headings and lines starting with `Q:` or `Q：` join the **Main** group. If you use H3 for ordinary headings too, click the settings icon beside **Review groups** in the sidebar. Under **Review scope**, set **Default review group** to **Add manually** and save. Now use **+ New group** to pick the notes you want. You can also turn off H3 under **Question matching** and keep just your question prefixes.
+**Already have a vault full of notes?** By default, H3 headings and lines starting with `Q:` or `Q：` join the **Main** group. If you use H3 for ordinary headings too, open **Study**, click the settings icon and select **Review**. Under **Review scope**, set **Default review group** to **Add manually** and save. Now click the group name in Study and use **New group** to pick the notes you want. You can also turn off H3 under **Question matching** and keep just your question prefixes.
 
 ## Pick the next question
 
-Say you have ten minutes and know you keep starting at the top of the same chapter. Click the **shuffle icon** next to a group. You’ll land on a question in one of its notes. You can leave a tricky one unchecked and come back to it later.
+Say you have ten minutes and know you keep starting at the top of the same chapter. Open **Study**, select a group and click **Random review**. You’ll land on a question in one of its notes. You can leave a tricky one unchecked and come back to it later.
 
-- **One group** — use its shuffle icon. **All groups** — run **Jump to a random question** from the command palette. A note in two groups gets counted once in the combined draw.
+- **One group** — select it in **Study** and click **Random review**. **All groups** — run **Jump to a random question** from the command palette. A note in two groups gets counted once in the combined draw.
 - **First pass** — as long as any questions have no checks, the draw stays with those questions.
 - **Later rounds** — a question with one check gets twice the weight of a question with two. If another question is available in the chosen round, you won’t get the same one twice in a row.
 - Questions with three checks, skipped questions, and unresolved duplicates stay out of the draw. Jumping never adds a checkmark.
@@ -56,11 +56,11 @@ Mercury.
 
 **Match your own format.** In **Question matching**, choose heading levels or add a prefix such as `Question:`. Prefixes are literal and case-sensitive. To show `Q:` at the start of a line without creating a question, type `Q\:` or wrap the prefix in backticks.
 
-**Check a rule change in context.** The preview counts questions across the vault. After saving, look at your notes and use the bar at the top to keep or restore the rules. It stays available after a restart. Restoring the old rules leaves your other settings and subsequent reviews in place.
+**Check a rule change in context.** The preview counts questions across the vault. After saving, look at your notes and use the notice in Study to keep or restore the rules. It stays available after a restart. Restoring the old rules leaves your other settings and subsequent reviews in place.
 
 **Choose what counts.** Right-click a question to skip it, an H2 to skip a section, or a file to manage the entire note. A whole-note choice takes priority over sections, and a section choice takes priority over individual questions. Switch back to individual settings to bring back your earlier choices.
 
-**Review the same note in two groups.** Use the group picker in the status bar or press `Alt+G`. The same question shares its checks across groups. The three colors in each progress bar show how many questions have at least one, two, or three checks. You can change the size, shape, and colors under **Checkmarks**.
+**Review the same note in two groups.** Click the group name in Study, then **Group this note**, or press `Alt+G`. The same question shares its checks across groups. The three colors in each progress bar show how many questions have at least one, two, or three checks. You can change the size, shape, and colors under **Appearance**.
 
 ## Install or update
 

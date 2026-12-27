@@ -1,7 +1,7 @@
 {
   "id": "xigai-mirror",
   "name": "Recall Rounds",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "minAppVersion": "1.7.2",
   "isDesktopOnly": true,
   "description": "Practice active recall in your Markdown notes. Check off questions, track review progress by group, and jump to a random question you haven't studied yet or need to revisit.",

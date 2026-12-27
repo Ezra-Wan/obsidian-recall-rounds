@@ -28,27 +28,29 @@ function fixture(stored,peer,lang="zh"){
   Object.assign(p,{
     app:{workspace,loadLocalStorage:key=>key==="study-view:visible:v1"?stored:null,
       saveLocalStorage:(key,value)=>writes.push([key,value])},
-    bar:doc.createElement(),guideLang:lang,guideBlocks:new Set(),idx:new Map(),
+    document:doc,bar:doc.createElement(),guideLang:lang,guideBlocks:new Set(),idx:new Map(),
     obs:{disconnect(){},observe(){}},s:{marks:{a:2},options:{},decks:[]},
-    registerEvent(){},addCommand(cmd){commands.set(cmd.id,cmd)}
+    registerEvent(){},addCommand(cmd){commands.set(cmd.id,cmd)},
+    addRibbonIcon(icon,label,onclick){const el=doc.createElement();el.onclick=onclick;this.launcher=el;return el}
   })
   p.registerStudyView()
-  const button=p.bar.children.find(b=>b.className?.split(" ").includes("xr-study-toggle"))
+  const button=p.launcher
   const toggle=()=>commands.get("toggle-study-view").callback()
   return {p,workspace,button,toggle,writes,changes,presence,commands}
 }
 
-test("status button and command publish one boolean per toggle and preserve reviews",()=>{
+test("permanent ribbon button and command publish one boolean per toggle and preserve reviews",()=>{
   const {p,button,toggle,writes,changes,presence}=fixture()
   const state=structuredClone(p.s)
   assert.equal(p.studyVisible,true)
-  assert.match(button.textContent,/学习视图/)
+  assert.match(button.attrs["aria-label"],/学习区/)
+  assert.equal(p.bar.children.length,0)
   assert.deepEqual(presence,[true])
   button.click()
   assert.equal(p.studyVisible,false)
-  assert.equal(button.attrs["aria-pressed"],"false")
+  assert.equal(button.attrs["aria-expanded"],"false")
   toggle()
-  assert.equal(button.attrs["aria-pressed"],"true")
+  assert.equal(button.attrs["aria-expanded"],"true")
   assert.deepEqual(changes,[false,true])
   assert.deepEqual(writes,[["study-view:visible:v1",false],["study-view:visible:v1",true]])
   assert.deepEqual(p.s,state)
@@ -58,7 +60,7 @@ test("live peer wins over disk, remote changes are silent and stale listeners ar
   assert.equal(fixture(false).p.studyVisible,false)
   const {p,workspace:w,button,toggle,writes,changes,presence}=fixture(true,false,"en")
   assert.equal(p.studyVisible,false)
-  assert.match(button.textContent,/Study view/i)
+  assert.match(button.attrs["aria-label"],/Study/i)
   w.trigger("study-view:change-v1","true")
   assert.equal(p.studyVisible,false)
   w.trigger("study-view:change-v1",true)
@@ -78,11 +80,10 @@ test("live peer wins over disk, remote changes are silent and stale listeners ar
   assert.deepEqual(changes,["true",true,false])
 })
 
-test("sidebar hide clears all windows, leaves prompt text intact and suspends old actions",()=>{
+test("ribbon hide clears all windows, leaves prompt text intact and suspends old actions",()=>{
   const {p,workspace:w,button,changes}=fixture()
-  const doc=p.bar.ownerDocument,sidebar=doc.createElement()
-  p.panels(sidebar)
-  const hide=sidebar.children[0].children.find(b=>b.className.includes("xr-hide-study"))
+  const doc=p.document
+  const hide=button
   const old={path:"chapter.md",key:"one",line:1,rev:"stable"}
   p.idx.set(old.path,{def:1,entries:[old],rev:old.rev})
   assert.ok(p.valid(old))
