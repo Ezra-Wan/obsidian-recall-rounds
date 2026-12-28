@@ -4268,7 +4268,7 @@ module.exports=class Study extends Plugin{
     }
     const context=[
      [t("重命名","Rename"),"pencil",()=>this.showGroup("rename",deck)],
-     [t("编辑组","Edit group"),"list-edit",edit],
+     [t("编辑组","Edit group"),this.studyArea?.groupEditIcon||"rounds-group-edit",edit],
      [t("删除组","Delete group"),"trash-2",()=>this.showGroup("delete",deck),true]
     ]
     const {row,track}=studyGroupRow(list,{
@@ -4484,6 +4484,7 @@ module.exports=class Study extends Plugin{
 // reads its data, or needs to be installed first.
 function joinStudyArea(plugin,api,part){
   const w=plugin.app.workspace;
+  const editIcon=acquireGroupEditIcon(api);
   let host,owned,ended=false;
   const listen=(event,fn)=>{if(w?.on)plugin.registerEvent(w.on(event,fn))};
   function connect(){
@@ -4500,6 +4501,7 @@ function joinStudyArea(plugin,api,part){
   });
   connect();
   return {
+    groupEditIcon:editIcon.id,
     sync(){if(!ended)host?.sync()},
     show(){if(!ended)return host?.show()},
     inspect(id){if(!ended)return host?.enterLibrary?.(id)},
@@ -4513,6 +4515,7 @@ function joinStudyArea(plugin,api,part){
         owned.destroy();
         w?.trigger?.('study-view:release-v2',owned);
       }else host?.remove(part);
+      editIcon.release?.();
       host=owned=null;
     }
   };
@@ -4520,22 +4523,32 @@ function joinStudyArea(plugin,api,part){
 
 // One registration per host icon library. Both plugins can provide Learn
 // independently, and another workspace can still be using the same artwork.
-function acquireRoundsIcon({addIcon,removeIcon}){
-  const fallback={id:'book-open-check'};
-  if(typeof addIcon!=='function')return fallback;
-  const id='rounds-learn-mark';
-  const key=Symbol.for('rounds.learn.mark.owners.v1');
-  const owners=globalThis[key]??=new Map();
-  if(!owners.has(addIcon)){
-    // The approved 24-unit drawing, scaled for Obsidian's 100-unit icon box.
-    try{
-      addIcon(id,`<g class="sv-rounds-mark" transform="scale(4.166666667)">
+function acquireRoundsIcon(api){
+  return acquireStudyIcon(api,'rounds-learn-mark','rounds.learn.mark.owners.v1','book-open-check',`<g class="sv-rounds-mark" transform="scale(4.166666667)">
   <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
     <path d="M2.75 11.15 A9.3 9.3 0 1 0 11.33 2.72" stroke-width="2.53"/>
     <path d="M9.1 8.3 V16.6 M9.1 13.97 C9.1 10.56 11.76 8.15 15.07 8.15" stroke-width="2.92"/>
   </g>
   <circle stroke="none" cx="5.45" cy="5.4" r="1.64" fill="currentColor"/>
 </g>`);
+}
+
+// A native MenuItem needs a registered icon name. Use the same 24-unit
+// path as the row button, scaled to Obsidian’s 100-unit icon box.
+const groupEditPath='M3 4.5h16M3 10.5h9M3 16.5h4.5M11.8 17.4l7.4-7.4a1.45 1.45 0 0 1 2 0l.3.3a1.45 1.45 0 0 1 0 2l-7.4 7.4-3.2.9Z';
+function acquireGroupEditIcon(api){
+  return acquireStudyIcon(api,'rounds-group-edit','rounds.learn.group-edit.owners.v1','pencil',
+    `<path transform="translate(2.9 0) scale(4.166666667)" d="${groupEditPath}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>`);
+}
+
+function acquireStudyIcon({addIcon,removeIcon},id,ownerKey,fallbackId,svg){
+  const fallback={id:fallbackId};
+  if(typeof addIcon!=='function')return fallback;
+  const key=Symbol.for(ownerKey);
+  const owners=globalThis[key]??=new Map();
+  if(!owners.has(addIcon)){
+    try{
+      addIcon(id,svg);
     }catch{
       if(!owners.size)delete globalThis[key];
       return fallback;
@@ -5623,7 +5636,7 @@ function studyTools(root,icons){
   };
   // Small fixed paths keep the optical corrections identical in both hosts.
   const paths={
-    'list-edit':'M3 4.5h16M3 10.5h9M3 16.5h4.5M11.8 17.4l7.4-7.4a1.45 1.45 0 0 1 2 0l.3.3a1.45 1.45 0 0 1 0 2l-7.4 7.4-3.2.9Z',
+    'list-edit':groupEditPath,
     'play':'M6 4.8a1.3 1.3 0 0 1 2-1.1l12 7.2a1.3 1.3 0 0 1 0 2.2l-12 7.2a1.3 1.3 0 0 1-2-1.1Z',
     'shuffle':'M3 6h2c6.7 0 6.7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2.1 0 3.6-1.5 5-3.5M14 9.5c1.3-2 2.5-3.5 4.5-3.5H21m-3-3 3 3-3 3',
     'book-x':'M19 17H6a2.5 2.5 0 0 0 0 5h14M3.5 19.5v-15A2.5 2.5 0 0 1 6 2h13.5v15L18 19.5l1 2.5M9 7l5 5m0-5-5 5'
