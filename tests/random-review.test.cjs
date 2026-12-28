@@ -16,6 +16,10 @@ const hook = registerHooks({
 })
 const Study = require("../main.js")
 hook.deregister()
+// Inspect pure selection helpers without changing the plugin's public entry point.
+const {noteTree,noteSelection,chooseNotes}=new Function("module","require",
+ require("node:fs").readFileSync(require.resolve("../main.js"),"utf8")+
+ "\nreturn {noteTree,noteSelection,chooseNotes}")({},()=>({Plugin:class{}}))
 
 async function fixture(notes, overrides={}) {
   const files = new Map(Object.keys(notes).map(path => [path, {path, extension:"md"}]))
@@ -41,6 +45,7 @@ async function fixture(notes, overrides={}) {
     app:{vault,workspace}, idx:new Map(), raw:new Map(), items:[], seq:0, version:0,
     guideLang:"en", paint(){}, refresh(){},
     addCommand(cmd) { commands.set(cmd.id,cmd) },
+    removeCommand(id) { commands.delete(id) },
     s:{decks:[{id:1,name:"A"},{id:2,name:"B"}], groups:{},folders:{},sections:{},documents:{},
        marks:{},skip:{},options:{autoGroup:1},...overrides}
   })
@@ -330,4 +335,55 @@ test("rewriting answer prose keeps checks, adding a question does not copy check
   const [moved]=await update("## 另一章\n### 原题\n相同内容")
   assert.equal(p.mark(moved),0)
   assert.ok(!p.valid(prior))
+})
+
+test("fresh installs only group the checked notes, across folders, and never inherit later copies",async()=>{
+ const notes={"数学/1.md":"### 一","数学/23/2.md":"### 二","数学/3.md":"### 三","语文/5.md":"### 五","语文/6.md":"### 六"}
+ const {p,qs,vault}=await fixture(notes)
+ p.beginManualGroups({})
+ p.reindex()
+ assert.equal(p.items.filter(c=>c.def).length,0)
+ const tree=noteTree(p.items),selected=new Set()
+ const box={setAttribute(key,val){this[key]=val}}
+ chooseNotes(tree.folders.get("数学").all,selected,true)
+ assert.equal(noteSelection(box,tree.folders.get("数学").all,selected),3)
+ assert.equal(box.checked,true)
+ chooseNotes(tree.folders.get("数学").folders.get("23").all,selected,false)
+ noteSelection(box,tree.folders.get("数学").all,selected)
+ assert.equal(box.indeterminate,true);assert.equal(box["aria-checked"],"mixed")
+ chooseNotes([p.idx.get("语文/5.md")],selected,true)
+ p.commitGroup(p.s.decks[0],"今天",p.items,selected)
+ p.commitGroup(p.s.decks[1],"明天",p.items,new Set(["数学/23/2.md","语文/6.md"]))
+ const paths=id=>p.items.filter(c=>c.members.includes(id)).map(c=>c.path).sort()
+ assert.deepEqual(paths(1),["数学/1.md","数学/3.md","语文/5.md"])
+ assert.deepEqual(paths(2),["数学/23/2.md","语文/6.md"])
+ const title="数学/1.md",q=qs(title)[0]
+ p.s.marks[q.key]=2
+ p.toggleFile(title,2)
+ assert.deepEqual(p.idx.get(title).members,[1,2]);assert.equal(p.mark(qs(title)[0]),2)
+ p.changeFolder("语文",2)
+ assert.equal(p.idx.get("语文/5.md").members.length,2)
+ const copy={path:"语文/5 副本.md",extension:"md"}
+ const files=vault.getMarkdownFiles();notes[copy.path]=notes["语文/5.md"]
+ vault.getMarkdownFiles=()=>[...files,copy]
+ await p.loadNotes()
+ assert.equal(p.idx.get(copy.path).def,0)
+ assert.equal(p.mark(qs(copy.path)[0]),0)
+ assert.deepEqual(p.s.folders,{})
+})
+test("upgrade pins existing group memberships once and ignores future notes in old automatic folders",async()=>{
+ const notes={"a.md":"### 一","dir/b.md":"### 二","dir/plain.md":"普通正文","dir/off.md":"### 不背"}
+ const {p,vault}=await fixture(notes,{folders:{"dir/":2},groups:{"dir/off.md":0}})
+ p.beginManualGroups(structuredClone(p.s));p.reindex()
+ assert.equal(p.idx.get("a.md").def,1)
+ assert.equal(p.idx.get("dir/b.md").def,2)
+ assert.equal(p.idx.get("dir/off.md").def,0)
+ assert.ok(!Object.hasOwn(p.s.groups,"dir/plain.md"))
+ assert.equal(p.s.options.autoGroup,0)
+ const plain=vault.getAbstractFileByPath("dir/plain.md")
+ plain.stat={size:18,mtime:1}
+ notes[plain.path]="### Later"
+ await p.loadNotes()
+ assert.equal(p.idx.get(plain.path).def,0)
+ assert.equal(p.s.pendingGroups,undefined)
 })

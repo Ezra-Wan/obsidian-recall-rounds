@@ -343,7 +343,8 @@ test("AI import uses just the needed rule and handles omitted files and disabled
   p.s.options={matching:{levels:[2],prefixes:["private-prefix"]},autoGroup:1,omitFiles:"private-file"}
   await copy.callback()
   assert.match(copies[0],/"## "/)
-  assert.doesNotMatch(copies[0],/private-|<!-- quiz|recall group/)
+  assert.doesNotMatch(copies[0],/private-|<!-- quiz/)
+  assert.match(copies[0],/recall group/)
   p.s.options={matching:{levels:[],prefixes:["复习："]},autoGroup:0,omitFiles:"导入"}
   await copy.callback()
   assert.match(copies[1],/复习：/)

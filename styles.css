@@ -809,3 +809,23 @@ body .sv-panel .sv-ops button.sv-mistakes{padding-inline-start:1px}
 .sv-recall .xr-rule-banner{width:100%;position:static;box-shadow:none;margin:0 0 12px;padding:10px;display:flex;flex-wrap:wrap;gap:8px}
 .sv-recall .xr-rule-actions{gap:5px}
 .sv-recall .xr-rule-actions button{padding:4px 8px;font-size:12px}
+
+/* Folder checkboxes only select the listed members of this group. */
+.xr-dialog .xr-bulk,.xr-dialog .xr-folder-label{display:flex;align-items:center;cursor:pointer;gap:7px;min-height:30px}
+.xr-dialog .xr-bulk{flex:none;white-space:nowrap;padding:0 6px}
+.xr-dialog .xr-bulk input[type=checkbox],.xr-dialog .xr-folder-label input[type=checkbox]{margin:0;flex:none}
+.xr-dialog :is(.xr-bulk,.xr-folder-label) input[type=checkbox]:indeterminate{
+ background-color:var(--interactive-accent);border-color:var(--interactive-accent);position:relative}
+.xr-dialog :is(.xr-bulk,.xr-folder-label) input[type=checkbox]:indeterminate::after{
+ content:"";display:block;position:absolute;inset:calc(50% - 1px) 20% auto;width:auto;height:2px;
+ background:var(--text-on-accent);mask:none;transform:none}
+.xr-dialog .xr-folder-line{padding:3px 8px 3px 0;gap:2px;cursor:default}
+.xr-dialog .xr-folder-label{min-width:0;flex:1;font-weight:550;gap:10px}
+.xr-dialog .xr-folder-label .xr-note-stat{font-weight:400;margin-inline-start:auto}
+.xr-dialog .xr-folder-children{padding-inline-start:16px;margin-inline-start:10px;border-inline-start:1px solid var(--background-modifier-border)}
+.xr-dialog .xr-folder-children .xr-folder-children .xr-folder-children{padding-inline-start:7px;margin-inline-start:3px}
+.xr-dialog .xr-folder-line .xr-folder-arrow{display:grid;place-items:center;height:26px;width:25px;flex:none;box-shadow:none;background:none;border:0;padding:0;color:var(--text-muted)}
+.xr-dialog .xr-folder-arrow svg{width:16px;height:16px}
+.xr-dialog .xr-folder-line .xr-folder-arrow:hover{background:var(--background-modifier-hover);color:var(--text-normal)}
+.xr-dialog .xr-note-stat{white-space:nowrap;font-variant-numeric:tabular-nums}
+.xr-dialog .xr-leaf{padding-block:7px}

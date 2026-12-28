@@ -1,6 +1,6 @@
 const {Plugin,Component,Menu,Modal,Notice,ItemView,MarkdownRenderChild,getLanguage,Platform,setIcon,addIcon,removeIcon,PluginSettingTab,editorInfoField,editorLivePreviewField}=require("obsidian")
 const colors=["var(--xr-first)","var(--xr-second)","var(--xr-third)"]
-const defaults={autoGroup:1,omitSections:"",omitFiles:"",first:"主组",second:"第二组"}
+const defaults={autoGroup:0,omitSections:"",omitFiles:"",first:"主组",second:"第二组"}
 const splitList=s=>String(s||"").split(/[,，\n]/).map(x=>x.trim()).filter(Boolean)
 const tidy=s=>String(s||"").replace(/<!--[\s\S]*?-->|<\/?[^>\n]+>/g,"")
  .replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g,(_,a,b)=>b||a)
@@ -433,6 +433,34 @@ function getField(p,title,placeholder){
  field.type="text";field.placeholder=placeholder;field.autocomplete="off";field.setAttribute("aria-label",title)
  return field
 }
+// Each group contains individual vault paths. A folder only selects its present descendants.
+function noteTree(notes){
+ const root={path:"",folders:new Map(),children:[],all:[]}
+ for(const note of notes){
+  const names=note.path.split("/");names.pop()
+  let node=root
+  node.all.push(note)
+  for(const name of names){
+   if(!node.folders.has(name))node.folders.set(name,{name,path:node.path+name+"/",folders:new Map(),children:[],all:[]})
+   node=node.folders.get(name)
+   node.all.push(note)
+  }
+  node.children.push(note)
+ }
+ return root
+}
+function chooseNotes(rows,selected,on){
+ for(const {path} of rows)if(on)selected.add(path);else selected.delete(path)
+}
+function noteSelection(box,rows,selected){
+ const n=rows.reduce((sum,c)=>sum+Number(selected.has(c.path)),0)
+ box.disabled=!rows.length
+ box.checked=!!n&&n===rows.length
+ box.indeterminate=n>0&&n<rows.length
+ box.setAttribute("aria-checked",box.indeterminate?"mixed":String(box.checked))
+ return n
+}
+
 class GroupDialog extends (Modal||class{}){
  constructor(plugin,mode,group,seed){
   super(plugin.app);this.p=plugin;this.mode=mode;this.group=group;this.seed=seed
@@ -547,19 +575,16 @@ class GroupDialog extends (Modal||class{}){
   const field=getField(root,t("背诵组名称","Group name"),t("组名，例如 自然科学","Group name, e.g. Biology"))
   field.classList.add("xr-group-name");field.value=deck?.name||""
   const error=el(root,"xr-validation");error.setAttribute("role","alert");error.hidden=true
-  const countNames=new Map()
-  for(const c of notes)countNames.set(labelOf(c.path),(countNames.get(labelOf(c.path))||0)+1)
   const selected=new Set(deck?notes.filter(c=>c.members.includes(deck.id)).map(c=>c.path):this.seed?[this.seed.path]:[])
   const stats=new Map(notes.map(c=>[c.path,p.stats([c])]))
   const head=el(root,"xr-tools")
   const filter=getField(head,t("搜索章节","Search notes"),t("搜索章节或文件夹","Search notes or folders"));filter.type="search"
   const only=keyboardButton(head,"xr-filter",t("已选","Selected"),()=>{chosen=!chosen;draw()})
   only.setAttribute("aria-pressed","false")
-  const bulk=keyboardButton(head,"xr-link",t("全选","Select all"),()=>{
-   const clear=visible.every(c=>selected.has(c.path))
-   for(const c of visible)if(clear)selected.delete(c.path);else selected.add(c.path)
-   draw()
-  })
+  const selection=el(head,"xr-bulk",null,"label")
+  const bulk=el(selection,"",null,"input");bulk.type="checkbox"
+  const bulkName=el(selection,"",t("全选","All"),"span")
+  bulk.onchange=()=>{chooseNotes(visible,selected,bulk.checked);refresh()}
   const list=el(root,"xr-note-list")
   list.setAttribute("role","group");list.setAttribute("aria-label",t("选择章节","Choose notes"))
   const footer=el(root,"xr-actions")
@@ -582,34 +607,71 @@ class GroupDialog extends (Modal||class{}){
    const n=[...selected].reduce((sum,path)=>sum+(stats.get(path)?.n||0),0)
    tally.textContent=t("已选 "+selected.size+" 章 · "+n+" 题",selected.size+" selected · "+n+(n===1?" question":" questions"))
    only.setAttribute("aria-pressed",String(chosen))
-   bulk.textContent=visible.length&&visible.every(c=>selected.has(c.path))?t("取消全选","Deselect all"):t("全选","Select all")
-   bulk.disabled=!visible.length
+   updateBoxes()
+  }
+  const folded=new Set(),expanded=new Set()
+  let controls=[],boxes=[]
+  function updateBoxes(){
+   noteSelection(bulk,visible,selected)
+   bulkName.textContent=filter.value.trim()?t("全选结果","All results"):t("全选","All")
+   for(const [box,rows,text] of controls)text.textContent=noteSelection(box,rows,selected)+" / "+rows.length
+   for(const [box,note] of boxes)box.checked=selected.has(note.path)
+  }
+  function refresh(){
+   if(chosen)draw()
+   else update()
+  }
+  function renderTree(host,node,term){
+   for(const branch of node.folders.values()){
+    const line=el(host,"xr-note xr-folder-line")
+    const arrow=keyboardButton(line,"xr-folder-arrow","",()=>show(children.hidden,true))
+    const label=el(line,"xr-folder-label",null,"label")
+    const check=el(label,"",null,"input")
+    check.type="checkbox";check.dataset.folder=branch.path
+    check.setAttribute("aria-label",t("选择文件夹 ","Select folder ")+branch.path)
+    el(label,"xr-note-title",branch.name,"span")
+    const count=el(label,"xr-note-stat",null,"span")
+    controls.push([check,branch.all,count])
+    check.onchange=()=>{chooseNotes(branch.all,selected,check.checked);refresh()}
+    const children=el(host,"xr-folder-children")
+    children.setAttribute("role","group");children.setAttribute("aria-label",branch.path)
+    function show(open,remember){
+     children.hidden=!open
+     if(remember&&open){folded.delete(branch.path);expanded.add(branch.path)}
+     else if(remember){folded.add(branch.path);expanded.delete(branch.path)}
+     arrow.setAttribute("aria-expanded",String(open))
+     arrow.setAttribute("aria-label",(open?t("收起 ","Collapse "):t("展开 ","Expand "))+branch.path)
+     if(setIcon)setIcon(arrow,open?"chevron-down":"chevron-right")
+     else arrow.textContent=open?"▾":"▸"
+    }
+    const open=!!term||chosen||expanded.has(branch.path)||!folded.has(branch.path)&&
+     (notes.length<=40||branch.all.some(c=>selected.has(c.path)))
+    show(open)
+    renderTree(children,branch,term)
+   }
+   for(const c of node.children){
+    const label=el(host,"xr-note xr-leaf",null,"label");label.title=c.path
+    const box=el(label,"",null,"input");box.type="checkbox";box.dataset.note=c.path
+    box.setAttribute("aria-label",c.path);boxes.push([box,c])
+    el(el(label,"xr-note-text",null,"span"),"xr-note-title",labelOf(c.path),"span")
+    const ns=stats.get(c.path)
+    el(label,"xr-note-stat",ns.n+t(" 题",ns.n===1?" question":" questions"),"span")
+    box.onchange=()=>{chooseNotes([c],selected,box.checked);refresh()}
+   }
   }
   const draw=()=>{
    const term=filter.value.trim().toLowerCase()
    visible=notes.filter(c=>(!chosen||selected.has(c.path))&&c.path.toLowerCase().includes(term))
+   controls=[];boxes=[]
    list.replaceChildren()
    if(!visible.length)el(list,"xr-empty",!notes.length?t("还没有可加入的章节","No notes available yet"):term?t("没有匹配的章节","No matching notes"):t("还没有选中章节","No notes selected"))
-   for(const c of visible){
-    const label=el(list,"xr-note",null,"label");label.title=c.path
-    const box=el(label,"",null,"input");box.type="checkbox";box.checked=selected.has(c.path)
-    box.dataset.note=c.path
-    const name=labelOf(c.path),text=el(label,"xr-note-text",null,"span")
-    el(text,"xr-note-title",name,"span")
-    if(countNames.get(name)>1)el(text,"xr-loc",c.path.slice(0,-name.length-4)||"/","span")
-    const ns=stats.get(c.path)
-    el(label,"xr-note-stat",ns.n+t(" 题",ns.n===1?" question":" questions"),"span")
-    box.onchange=()=>{
-     if(box.checked)selected.add(c.path);else selected.delete(c.path)
-     if(chosen)draw();else update()
-    }
-   }
+   renderTree(list,noteTree(visible),term)
    update()
   }
   field.oninput=()=>{error.hidden=true}
   field.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing&&!footer.hidden){e.preventDefault();commit()}}
   filter.oninput=()=>{draw();list.scrollTop=0}
-  filter.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing&&!e.ctrlKey&&!e.metaKey){e.preventDefault();list.querySelector("input")?.click()}}
+  filter.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing&&!e.ctrlKey&&!e.metaKey){e.preventDefault();list.querySelector("input[data-note]")?.click()}}
   root.addEventListener("keydown",e=>{
    if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&!e.isComposing&&!e.defaultPrevented&&!footer.hidden){
     e.preventDefault();commit()
@@ -619,7 +681,7 @@ class GroupDialog extends (Modal||class{}){
   field.focus()
   if(deck)field.select()
   if(this.seed){
-   const anchor=list.querySelector("input:checked")
+   const anchor=list.querySelector("input[data-note]:checked")
    if(anchor)root.ownerDocument.defaultView.requestAnimationFrame(()=>{
     if(anchor.isConnected)anchor.closest(".xr-note")?.scrollIntoView?.({block:"center",behavior:"instant"})
    })
@@ -1534,14 +1596,9 @@ preferenceSections.push({
  build(root,p,t,validate,saved,form){
   const initial=p.s.options
   preferenceHeader(root,t("背诵范围","Review scope"),"xr-scope-reset",()=>{
-   load({...defaults,autoGroup:p.s.decks[0]?.id||0})
+   load(defaults)
    form.refreshScope()
   },t)
-  const group=t("自动加入","Default review group")
-  const def=el(preferenceRow(root,group),"xr-default-group dropdown",null,"select")
-  def.setAttribute("aria-label",group)
-  el(def,"",t("手动加入","Add manually"),"option").value="0"
-  for(const g of p.s.decks)el(def,"",g.name,"option").value=String(g.id)
   function text(title,cls,placeholder){
    const input=getField(preferenceRow(root,title),title,placeholder)
    input.classList.add(cls)
@@ -1549,17 +1606,15 @@ preferenceSections.push({
   }
   const sections=text(t("跳过小节","Skipped sections"),"xr-omit-sections",t("小节标题，用逗号分隔","Section headings, separated by commas"))
   const files=text(t("忽略文件","Ignored files"),"xr-omit-files",t("文件名关键词，用逗号分隔","Filename keywords, separated by commas"))
-  const values=()=>({autoGroup:Number(def.value),omitSections:sections.value.trim(),omitFiles:files.value.trim()})
+  const values=()=>({omitSections:sections.value.trim(),omitFiles:files.value.trim()})
   const changed=()=>Object.entries(values()).some(([key,value])=>initial[key]!==value)
   form.scope=values
   function load(options){
-   def.value=String(options.autoGroup)
-   if(def.selectedIndex<0)def.value=String(initial.autoGroup||0)
    sections.value=options.omitSections
    files.value=options.omitFiles
   }
   load(saved||initial)
-  def.onchange=sections.oninput=files.oninput=()=>form.refreshScope()
+  sections.oninput=files.oninput=()=>form.refreshScope()
   return {snapshot:()=>({...values(),omitSections:sections.value,omitFiles:files.value}),valid:()=>true,
    changed,reindex:true,apply:patch=>Object.assign(patch,values())}
  }
@@ -1739,6 +1794,7 @@ module.exports=class Study extends Plugin{
   addEditor(this)
   w.onLayoutReady(()=>{
    if(this.dead)return
+   this.beginManualGroups(stored)
    this.ready=true
    this.loadNotes()
    if(this.s.pendingRules)this.showRuleBanner()
@@ -1776,7 +1832,7 @@ module.exports=class Study extends Plugin{
     return {
      marker:level?"#".repeat(level)+" ":prefixes[0]||"",
      includes:path=>!omitted.some(x=>path.split("/").pop().toLowerCase().includes(x.toLowerCase())),
-     grouped:path=>this.s.folders?this.folderGroups(path.split("/").slice(0,-1).join("/")).length>0:groupIds(options.autoGroup).length>0
+     grouped:()=>false
     }
    },
    id:"recall",order:2,name:()=>localText(this)("背诵","Review"),language:()=>this.guideLang,
@@ -2022,14 +2078,16 @@ module.exports=class Study extends Plugin{
   if(this.dead||this.studyVisible===false)return
   const key=folder?(path.endsWith("/")?path:path+"/"):path
   const map=folder?this.s.folders:this.s.groups
-  if(i==null)delete map[key];else map[key]=i
+  if(folder){
+   for(const c of this.folderNotes(path))this.s.groups[c.path]=i??0
+  }else if(i==null)delete map[key];else map[key]=i
   this.save(true)
  }
  // Archived, unmatched records follow their note through moves and deletions.
  remapRecords(remap){
   let changed=false
   for(const [field,map] of this.recordMaps()){
-   const literal=field==="groups"||field==="folders"||field==="documents"
+   const literal=["groups","folders","documents","pendingGroups","reviewNotes"].includes(field)
    for(const [key,value] of Object.entries(map)){
     const to=literal?remap(key):mapRecordPath(key,remap)
     if(key===to)continue
@@ -2050,7 +2108,7 @@ module.exports=class Study extends Plugin{
   return changed
  }
  *recordMaps(){
-  for(const field of ["groups","folders","documents","marks","skip","sections","legacySections"]){
+  for(const field of ["groups","folders","documents","pendingGroups","reviewNotes","marks","skip","sections","legacySections"]){
    yield [field,this.s[field]||{}]
    const removed=this.s.pendingRules?.removed?.[field]
    if(removed)yield [field,removed]
@@ -2083,8 +2141,35 @@ module.exports=class Study extends Plugin{
   win.clearTimeout(this.wait)
   this.wait=win.setTimeout(()=>this.loadNotes(),150)
  }
+ beginManualGroups(stored){
+  const s=this.s
+  // Pin only notes present at upgrade. An old folder preference never applies to a future file.
+  if(!stored.reviewNotes&&Object.keys(stored).length){
+   s.options.autoGroup=stored.options?.autoGroup??1
+   for(const file of this.app.vault.getMarkdownFiles()){
+    if(s.groups[file.path]!=null)continue
+    const ids=this.folderGroups(file.path.split("/").slice(0,-1).join("/"))
+    if(ids.length)(s.pendingGroups??={})[file.path]=compact(ids)
+   }
+   this.pinExisting=true
+  }
+  s.reviewNotes??={}
+  s.options.autoGroup=0
+  s.folders={}
+ }
+ pinPreviousGroup(path,c,list){
+  const s=this.s,pending=s.pendingGroups
+  if(!pending||!Object.hasOwn(pending,path)||list.pending&&list.rev?.trim())return
+  if(s.groups[path]==null&&c.qs.length&&!c.blocked){
+   s.groups[path]=pending[path]
+   c.members=groupIds(s.groups[path]);c.def=c.members[0]||0;c.manual=true
+  }
+  delete pending[path]
+  c.dirty=true
+ }
  index(f,list,old){
   const c=analyse(f,list,this.s,old)
+  this.pinPreviousGroup(f.path,c,list)
   // A duplicate resolved by editing the note must not acquire an old checkmark on undo.
   if(!list.pending&&this.s.pendingRules){
    const prefix="["+JSON.stringify(f.path)+',"q",'
@@ -2151,7 +2236,8 @@ module.exports=class Study extends Plugin{
    x.list=rematch(x.list,this.s.options)
    dirty=this.index({path},x.list,old)||dirty
   }
-  if(dirty)this.persist()
+  if(this.s.pendingGroups&&!Object.keys(this.s.pendingGroups).length)delete this.s.pendingGroups
+  if(this.pinExisting||dirty){this.pinExisting=false;this.persist()}
   this.invalidate()
  }
  invalidate(){
@@ -2594,33 +2680,42 @@ module.exports=class Study extends Plugin{
    parts.pop()
   }
  }
+ folderNotes(path){
+  const prefix=path&&path!=="/"?path.replace(/\/$/,"")+"/":""
+  return this.items.filter(c=>!c.blocked&&c.path.startsWith(prefix))
+ }
+ changeFolder(path,id){
+  if(this.dead||this.studyVisible===false||!this.s.decks.some(g=>g.id===id))return
+  const notes=this.folderNotes(path),remove=notes.every(c=>c.members.includes(id))
+  if(!notes.length)return
+  for(const note of notes){
+   const members=new Set(note.members)
+   if(remove)members.delete(id);else members.add(id)
+   this.s.groups[note.path]=compact([...members])
+  }
+  this.save(true)
+ }
  fileMenu(item,file){
-  const t=localText(this)
-  const folder=file.extension!=="md",path=file.path
-  const c=this.idx.get(path)
-  if(!folder&&(!c?.qs.length||c.blocked))return
-  item.setTitle(t("背诵分组","Review groups")).setIcon("book-open-check")
+  const t=localText(this),folder=file.extension!=="md",path=file.path
+  const c=this.idx.get(path),notes=folder?this.folderNotes(path):[c]
+  if(!folder&&(!c?.qs.length||c.blocked)||!notes.length)return
+  item.setTitle(folder?t("现有笔记的背诵分组","Group existing notes"):t("背诵分组","Review groups")).setIcon("book-open-check")
   const sub=item.setSubmenu?.()
-  if(!sub){item.onClick(()=>this.showGroup("pick",null,c));return}
-  const ids=folder?this.folderGroups(path):c.members
+  if(!sub){item.onClick(()=>this.showGroup("pick",null,folder?null:c));return}
   for(const deck of this.s.decks){
-   const on=ids.includes(deck.id)
+   const on=notes.every(n=>n.members.includes(deck.id))
    sub.addItem(it=>{
-    it.setTitle(deck.name).onClick(()=>{
-     if(!folder)return this.toggleFile(path,deck.id)
-     this.assign(path,true,compact(on?ids.filter(id=>id!==deck.id):[...ids,deck.id]))
-    })
+    it.setTitle(deck.name).onClick(()=>folder?this.changeFolder(path,deck.id):this.toggleFile(path,deck.id))
     it.setChecked?.(on)
    })
   }
-  if(!folder&&c.def){
+  if(folder)return
+  if(c.def){
    sub.addSeparator?.()
    this.addChoices(sub,this.documentChoices(c))
+   sub.addItem(it=>it.setTitle(t("移出所有背诵组","Remove from all review groups")).onClick(()=>this.assign(path,false,0)))
   }
-  if(!folder)sub.addItem(it=>it.setTitle(t("新建背诵组","New review group")).setIcon("plus").onClick(()=>this.editGroup(null,c)))
-  sub.addSeparator?.()
-  sub.addItem(it=>it.setTitle(t("忽略","Ignore")).onClick(()=>this.assign(path,folder,0)))
-  sub.addItem(it=>it.setTitle(t("跟随默认设置","Use default group")).onClick(()=>this.assign(path,folder,null)))
+  sub.addItem(it=>it.setTitle(t("新建背诵组","New review group")).setIcon("plus").onClick(()=>this.editGroup(null,c)))
  }
  renderDock(){
   if(!this.dock||this.dead||!this.studyVisible)return
