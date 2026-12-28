@@ -1759,7 +1759,6 @@ module.exports=class Study extends Plugin{
   })
   this.studyVisible=initial
   this.chosenDeck=getGuidePref(this,"selected-deck")
-  this.addCommand?.({id:"toggle-study-view",name:"切换学习面板 / Toggle study panel",callback:()=>this.toggleStudyView()})
   this.registerEvent(w.on("study-view:change-v1",visible=>this.setStudyView(visible)))
   this.registerEvent(w.on("study-view:query-v1",reply=>{
    if(!this.dead&&typeof reply==="function")reply(this.studyVisible)
@@ -3053,6 +3052,10 @@ function studySurface(plugin,api,primary){
   plugin.addCommand?.({
     id:'open-learn',name:t('Learn · 打开学习面板','Learn · Open study panel'),callback:openLearn
   });
+  plugin.addCommand?.({
+    id:'toggle-study-view',name:t('切换学习面板','Toggle study panel'),
+    callback:()=>{if(!dead)primary.toggle()}
+  });
   // Providers expose format and eligibility only. No user note, group name,
   // history or configuration object is serialized into the clipboard.
   function importPrompt(text){
@@ -3483,6 +3486,7 @@ function studySurface(plugin,api,primary){
       dead=true;clearTimeout(closeTimer);watch?.disconnect();
       plugin.removeCommand?.('copy-ai-import');
       plugin.removeCommand?.('open-learn');
+      plugin.removeCommand?.('toggle-study-view');
       alternative?.remove();ribbon?.remove?.();view?.releaseHeader();
       parts.clear();view?.reconcile();tab?.hide();
       for(const leaf of leaves().slice())if(leaf.view?.getViewType?.()===type)leaf.detach();
