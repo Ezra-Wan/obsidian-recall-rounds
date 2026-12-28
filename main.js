@@ -2098,11 +2098,24 @@ function titleGroups(p,notes=p.items,s=p.s){
 function useLowestMarks(state,grouped){
  let dirty=false
  for(const rows of grouped.values()){
+  // Capture just the participating keys before their first shared write.
+  // An absent check count and a stored zero are deliberately distinct.
+  const undo=state.pendingTitleSync
+  if(undo)for(const row of rows)if(!Object.hasOwn(undo.marks,row.base)){
+   undo.marks[row.base]=state.marks[row.base]??null
+   undo.count++
+   dirty=true
+  }
   let low=3
   for(const row of rows)low=Math.min(low,state.marks[row.base]??0)
   for(const row of rows)if((state.marks[row.base]??0)>low){
    state.marks[row.base]=low;dirty=true
   }
+ }
+ if(state.pendingTitleSync){
+  let physical=0
+  for(const rows of grouped.values())physical+=rows.length
+  if(state.pendingTitleSync.count<physical){state.pendingTitleSync.count=physical;dirty=true}
  }
  return dirty
 }
@@ -2446,6 +2459,13 @@ class Options{
   this.keepDraft=false
   this.render(snapshot)
  }
+ refreshSync(){
+  const draft=this.snapshot()||this.pending
+  if(!draft)return
+  const scope=draft.find(x=>x&&Object.hasOwn(x,"syncByTitle"))
+  if(scope)scope.syncByTitle=this.p.s.options.syncByTitle
+  if(this.parts)this.render(draft)
+ }
  refreshRules(){
   const draft=this.snapshot()||this.pending
   if(draft){
@@ -2522,14 +2542,16 @@ class Options{
    const patch={}
    for(const part of changes)part.apply?.(patch)
    const review=!!patch.matching
+   const startingSync=patch.syncByTitle&&!this.p.s.options.syncByTitle
    await this.p.savePreferences(patch,changes.some(part=>part.reindex),review?"start":null)
    this.busy=false
    this.pending=null
-   if(review){
+   if(review||startingSync){
     const settings=this.p.app.setting
     if(settings?.activeTab===this.ownerTab)settings.close()
     if(!this.p.studyVisible)this.p.toggleStudyView()
-    this.p.showRuleBanner()
+    if(review)this.p.showRuleBanner()
+    this.p.showSyncBanner()
    }else if(this.parts)this.render()
   }catch(error){
    this.busy=false
@@ -2651,6 +2673,7 @@ module.exports=class Study extends Plugin{
     return ()=>{
      if(this.dock===root){
       this.ruleBanner?.remove();this.ruleBanner=null
+      this.syncBanner?.remove();this.syncBanner=null
       this.dock=this.dockKey=this.routeStudy=null
      }
     }
@@ -2921,6 +2944,7 @@ module.exports=class Study extends Plugin{
   return changed
  }
  *recordMaps(){
+  if(this.s.pendingTitleSync)yield ["marks",this.s.pendingTitleSync.marks]
   for(const field of ["groups","folders","documents","pendingGroups","reviewNotes","oldTitlePaths","marks","skip","sections","legacySections"]){
    yield [field,this.s[field]||{}]
    const removed=this.s.pendingRules?.removed?.[field]
@@ -3073,6 +3097,11 @@ module.exports=class Study extends Plugin{
    for(const [from,to,count] of moves){
     this.s.marks[to]=count
     delete this.s.marks[from]
+    const snapshot=this.s.pendingTitleSync?.marks
+    if(snapshot&&Object.hasOwn(snapshot,from)&&!Object.hasOwn(snapshot,to)){
+     snapshot[to]=snapshot[from]
+     delete snapshot[from]
+    }
    }
   }
   record.rows=edit.rows
@@ -3249,7 +3278,7 @@ module.exports=class Study extends Plugin{
  }
  // Stage matching and any conflict cleanup together. Never publish a draft
  // to the live index or to a later check-in if writing the settings fails.
- savePreferences(patch,reindex=false,review=null){
+ savePreferences(patch,reindex=false,review=null,sync=null){
   const version=this.version
   const write=this.queue.then(async()=>{
    if(this.dead||version!==this.version)throw Error("Review state changed")
@@ -3265,6 +3294,16 @@ module.exports=class Study extends Plugin{
    }
    const draft=JSON.parse(JSON.stringify(this.s))
    const prior=this.s.pendingRules
+   if(sync){
+    if(!draft.pendingTitleSync||this.s.pendingTitleSync!==sync.pending)throw Error("Synchronization changed")
+    if(sync.action==="restore"){
+     for(const [key,value] of Object.entries(draft.pendingTitleSync.marks)){
+      if(value===null)delete draft.marks[key]
+      else draft.marks[key]=value
+     }
+    }
+    delete draft.pendingTitleSync
+   }
    if(review==="start"&&prior)throw Error("Unresolved rule change")
    if(review==="keep"||review==="restore"){
     if(!prior)throw Error("No pending rule change")
@@ -3284,6 +3323,7 @@ module.exports=class Study extends Plugin{
     if(draft.options.syncByTitle){
      const {grouped,incomplete}=titleGroups(this,analyzed,draft)
      if(patch.syncByTitle&&!this.s.options.syncByTitle&&incomplete)throw Object.assign(Error("Index pending"),{code:"INDEX_PENDING"})
+     if(patch.syncByTitle&&!this.s.options.syncByTitle)draft.pendingTitleSync={marks:{},count:0}
      useLowestMarks(draft,grouped)
     }
     if(review==="start"){
@@ -3307,6 +3347,8 @@ module.exports=class Study extends Plugin{
    }
    this.error=false
    Object.assign(this.s.options,patch)
+   if(draft.pendingTitleSync)this.s.pendingTitleSync=draft.pendingTitleSync
+   else if(sync)delete this.s.pendingTitleSync
    if(review==="start")this.s.pendingRules=draft.pendingRules
    else if(review)delete this.s.pendingRules
    if(reindex){
@@ -3316,6 +3358,7 @@ module.exports=class Study extends Plugin{
     this.changeRules=!!patch.matching
     try{this.reindex()}finally{this.changeRules=false}
    }else this.invalidate()
+   this.showSyncBanner()
   })
   // Keep later vault writes running even if this dialog reports a failure.
   this.queue=write.catch(()=>{})
@@ -3453,6 +3496,50 @@ module.exports=class Study extends Plugin{
    workspace.setActiveLeaf?.(open,{focus:true})
   }else await workspace.getLeaf("tab").openFile(file,{active:true,state:{mode:"preview"}})
   return file
+ }
+ // One durable decision for the current activation, independent of rule changes.
+ showSyncBanner(){
+  const pending=this.s.pendingTitleSync
+  if(this.dead||!pending||this.s.pendingRules||!this.studyVisible||!this.dock){
+   this.syncBanner?.remove();this.syncBanner=null
+   return
+  }
+  const t=localText(this),on=this.s.options.syncByTitle
+  const count=pending.count
+  const key=JSON.stringify([this.guideLang,on,count])
+  if(this.syncBanner?.parentElement===this.dock&&this.syncBanner.key===key)return
+  this.syncBanner?.remove()
+  const bar=this.syncBanner=el(this.dock,"xr-rule-banner xr-sync-banner",null,"section")
+  bar.key=key
+  this.dock.prepend(bar)
+  const body=el(bar,"xr-rule-body")
+  body.setAttribute("aria-live","polite")
+  const title=on?t("是否保留同名题同步？","Keep matching titles in sync?"):t("是否保留同步后的打卡记录？","Keep the shared review counts?")
+  el(body,"",title,"strong")
+  bar.setAttribute("aria-label",title)
+  const detail=el(body,"xr-rule-detail",t("共影响 "+count+" 道题。",count+" questions affected."))
+  const buttons=el(bar,"xr-rule-actions")
+  const undo=keyboardButton(buttons,"xr-sync-restore",t("恢复原记录","Restore reviews"),()=>resolve("restore"))
+  undo.title=t("关闭同步，将这些题恢复到同步前的打卡次数。","Turn off sync and restore the counts from before synchronization.")
+  const keep=keyboardButton(buttons,"xr-sync-keep mod-cta",on?t("保留同步","Keep sync"):t("保留","Keep"),()=>resolve("keep"))
+  const resolve=async action=>{
+   if(undo.disabled||this.syncBanner!==bar)return
+   keep.disabled=undo.disabled=true
+   try{
+    await this.resolveTitleSync(action)
+    if(action==="restore")this.settingsTab?.refreshSync()
+   }catch{
+    if(this.syncBanner!==bar||this.dead)return
+    detail.textContent=t("未能保存，请重试。","Could not save. Try again.")
+    keep.disabled=undo.disabled=false
+   }
+  }
+ }
+ resolveTitleSync(action){
+  const pending=this.s.pendingTitleSync
+  if(!pending||!["keep","restore"].includes(action))return Promise.reject(Error("No pending synchronization"))
+  const restore=action==="restore"
+  return this.savePreferences(restore?{syncByTitle:false}:{},restore,null,{action,pending})
  }
  showRuleBanner(action=null){
   const pending=this.s.pendingRules
@@ -3646,6 +3733,10 @@ module.exports=class Study extends Plugin{
     const {keys,unmatched}=this.groupProgress(id)
     for(const key of keys){
      delete draft.marks[key]
+     if(draft.pendingTitleSync&&Object.hasOwn(draft.pendingTitleSync.marks,key)){
+      delete draft.pendingTitleSync.marks[key]
+      draft.pendingTitleSync.count=Object.keys(draft.pendingTitleSync.marks).length
+     }
      if(draft.pendingRules)delete draft.pendingRules.removed.marks[key]
     }
     if(unmatched.size)draft.unmatched=draft.unmatched.filter((r,i)=>!unmatched.has(i))
@@ -3666,7 +3757,7 @@ module.exports=class Study extends Plugin{
     throw Error("Review group changed")
    }
    this.error=false
-   for(const key of ["decks","groups","folders","marks","unmatched","pendingRules"])if(key in draft)this.s[key]=draft[key]
+   for(const key of ["decks","groups","folders","marks","unmatched","pendingRules","pendingTitleSync"])if(key in draft)this.s[key]=draft[key]
    this.s.options.autoGroup=draft.options.autoGroup
    this.refreshCommands()
    this.reindex()
@@ -3731,6 +3822,7 @@ module.exports=class Study extends Plugin{
   this.dockKey=key
   const t=localText(this)
   const container=this.dock
+  this.showSyncBanner()
   container.querySelector(".xr-study-panel")?.remove()
   const block=el(container,"xr-study-panel")
   const ui=studyTools(block,setIcon)
@@ -3915,6 +4007,7 @@ module.exports=class Study extends Plugin{
  onunload(){
   this.dialog?.close()
   this.ruleBanner?.remove()
+  this.syncBanner?.remove()
   this.settingsTab?.hide()
   this.lookTab?.hide()
   this.guideBlocks.clear()

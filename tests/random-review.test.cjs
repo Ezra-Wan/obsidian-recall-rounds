@@ -811,3 +811,83 @@ test("localized edits reconstruct the intended document across emoji, blank line
   }
  }
 })
+
+async function sharedTitleFixture(){
+ const notes={"A.md":"### 同名题\n甲\n### 另一题\n细节","B.md":"### 同名题\n乙","C.md":"### 同名题\n丙"}
+ const ctx=await fixture(notes,{groups:{"A.md":1,"B.md":2,"C.md":0}})
+ const {p,qs}=ctx,writes=[]
+ p.queue=Promise.resolve()
+ p.saveData=async data=>writes.push(JSON.parse(JSON.stringify(data)))
+ p.s.marks[qs("A.md")[0].key]=3
+ p.s.marks[qs("B.md")[0].key]=1
+ await p.savePreferences({syncByTitle:true},true)
+ return {...ctx,writes,notes}
+}
+test("one pending sync survives restart, restores participating counts only and consumes the snapshot",async()=>{
+ const {p,qs,notes,writes}=await sharedTitleFixture()
+ assert.equal(p.s.pendingTitleSync.count,2)
+ assert.equal(Object.keys(p.s.pendingTitleSync.marks).length,2)
+ p.setMark(qs("A.md")[0],2)
+ p.setMark(qs("A.md")[1],3)
+ await p.queue
+ const restored=await fixture(notes,writes.at(-1)),q=restored.p,get=restored.qs
+ q.queue=Promise.resolve()
+ q.saveData=async data=>writes.push(structuredClone(data))
+ const counts=()=>[q.mark(get("A.md")[0]),q.mark(get("B.md")[0]),q.mark(get("A.md")[1])]
+ assert.deepEqual(counts(),[2,2,3])
+ await q.resolveTitleSync("restore")
+ assert.deepEqual(counts(),[3,1,3])
+ assert.equal(q.s.options.syncByTitle,false)
+ assert.equal(writes.at(-1).pendingTitleSync,undefined)
+ await assert.rejects(q.resolveTitleSync("restore"),/No pending/)
+ await q.savePreferences({syncByTitle:true},true)
+ await q.resolveTitleSync("keep")
+ assert.deepEqual(counts(),[1,1,3])
+ assert.equal(q.s.options.syncByTitle,true)
+ assert.equal(q.s.pendingTitleSync,undefined)
+ await assert.rejects(q.resolveTitleSync("restore"),/No pending/)
+})
+test("a zero-check copy joining before confirmation does not replace the initial snapshot",async()=>{
+ const {p,qs}=await sharedTitleFixture()
+ p.toggleFile("C.md",1)
+ assert.equal(p.s.pendingTitleSync.count,3)
+ assert.equal(p.mark(qs("A.md")[0]),0)
+ p.setMark(qs("B.md")[0],2)
+ await p.resolveTitleSync("restore")
+ assert.deepEqual(["A.md","B.md","C.md"].map(path=>p.mark(qs(path)[0])),[3,1,0])
+ assert.equal(Object.hasOwn(p.s.marks,qs("C.md")[0].key),false)
+})
+test("a failed restore keeps the snapshot and can be retried after a folder move",async()=>{
+ const {p,qs,writes}=await sharedTitleFixture()
+ p.rename("A.md","移动/A.md")
+ assert.ok(Object.keys(p.s.pendingTitleSync.marks).some(key=>key.includes("移动/A.md")))
+ await p.queue
+ const before=structuredClone(p.s)
+ p.saveData=async()=>{throw Error("not writable")}
+ await assert.rejects(p.resolveTitleSync("restore"),/not writable/)
+ assert.deepEqual(p.s,before)
+ p.saveData=async s=>writes.push(structuredClone(s))
+ await p.resolveTitleSync("restore")
+ assert.equal(p.mark(qs("移动/A.md")[0]),3)
+ assert.equal(p.s.pendingTitleSync,undefined)
+})
+test("after confirmation future joins keep the normal lowest-count rule without another banner",async()=>{
+ const {p,qs}=await sharedTitleFixture()
+ await p.resolveTitleSync("keep")
+ p.toggleFile("C.md",1)
+ assert.equal(p.mark(qs("A.md")[0]),0)
+ assert.equal(p.s.pendingTitleSync,undefined)
+ await p.savePreferences({syncByTitle:false},true)
+ p.setMark(qs("A.md")[0],2)
+ await p.savePreferences({syncByTitle:true},true)
+ await p.resolveTitleSync("restore")
+ assert.deepEqual(["A.md","B.md","C.md"].map(path=>p.mark(qs(path)[0])),[2,0,0])
+})
+test("clearing a group also clears its pending restore entries",async()=>{
+ const {p,qs}=await sharedTitleFixture()
+ const key=qs("B.md")[0].key
+ await p.deleteGroup(2,true)
+ assert.equal(Object.hasOwn(p.s.pendingTitleSync.marks,key),false)
+ await p.resolveTitleSync("restore")
+ assert.equal(Object.hasOwn(p.s.marks,key),false)
+})
