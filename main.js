@@ -1742,10 +1742,11 @@ function renderDemoGuide(root,plugin,exampleLang){
   "在 Learn 点背诵组旁的随机抽背按钮。要从全部组抽题，在命令面板搜索「随机跳题」。同一篇笔记只算一次。",
   "In Learn, click Random review beside a group. For all groups, run Jump to a random question from the command palette. Each note counts once."))
  paragraph(jump,t(
-  "未背的题优先，一勾题比二勾题更常出现。三勾、免背和重名的题会跳过。抽题后由你打卡。",
-  "New questions come first, then those with one check more often than two. Questions with three checks, exclusions or duplicate titles are skipped. Mark each review yourself."))
+  "未背的题优先，一勾题比二勾题更常出现。三勾、免背和暂时无法区分的题会跳过。",
+  "New questions come first, then those with one check more often than two. Questions with three checks, exclusions or ambiguous titles are skipped."))
 
- const match=topic("为什么默认只有三道题能打卡？","Why do only three questions have checkboxes by default?")
+ const match=topic("为什么只识别了三道题？","Why are only three questions recognized?")
+ paragraph(match,t("先按 Alt+G 将本篇加入背诵组。默认识别下面两种格式。","Use Alt+G to add this note to a group. Two formats are recognized by default."))
  const formats=el(match,"",null,"ul")
  item(formats,t("三级标题（H3）。在行首输入 ","A level 3 heading (H3). Type "),code("###"),t("，加一个空格，再写题目。"," followed by a space, then write your question."))
  item(formats,t("以 ","A line that starts with "),code("Q:"),t(" 或 "," or "),code("Q："),t(" 开头的题目。","."))

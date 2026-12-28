@@ -22,7 +22,7 @@ The guide and shared Learn panel are in this development branch. The 3.3.0 downl
 
 With the [development build](#install-or-update), run **Quick guide · Open Space example** from the command palette. A new Space note starts with a four-step guide. Select **Try it** to practice without changing your review history.
 
-Scroll to the five questions. Recall an answer, then click **Show answer** to check it. Three questions have boxes by default. The guide at the end of the note shows how to include the other two.
+Use `Alt+G` to add the example note to a review group. Three of its five questions match the default rules. Choose **Show answer** to check your recall.
 
 Or paste this into a note of your own.
 
@@ -40,7 +40,7 @@ In **Reading view** or **Live Preview**, fold the first heading with the arrow n
 
 **Want to read without the review controls?** Click the round R icon on the left to hide or restore the window and the checkboxes. You can also run **Toggle study panel**. The window opens separately by default. Use the move button to dock it. If the companion quiz plugin is installed, both plugins share the window and settings tab. Each keeps its own history.
 
-**Already have a vault full of notes?** By default, H3 headings and lines starting with `Q:` or `Q：` join the **Main** group. If you use H3 for ordinary headings too, open **Learn**, click the settings icon and select **Review**. Under **Review scope**, set **Default review group** to **Add manually** and save. Now click the group name in Learn and use **New group** to pick the notes you want. You can also turn off H3 under **Question matching** and keep just your question prefixes.
+**Choose what to study.** Open a group in Learn. Check a folder to select the notes currently in it, then clear individual boxes to narrow the selection. A group can span folders. Add new notes, imports and copies manually. Existing memberships survive the update.
 
 Search **Learn** in the command palette. The panel is called **Recall** or **Quiz & Recall** when [Quiz Rounds](https://github.com/Ezra-Wan/obsidian-quiz-rounds) is enabled. Use the list and pencil to manage a group. Hover over its progress bar or count to see the percentage. Progress stays in `xigai-mirror`.
 
@@ -90,8 +90,11 @@ Requires **Obsidian desktop 1.7.2 or later**.
 
 Checks live in `.obsidian/plugins/xigai-mirror/data.json`. Checking a box leaves the Markdown untouched. The plugin indexes Markdown locally across the vault, even when you choose groups manually. It doesn’t send your notes to a server. It reads your Obsidian hotkey settings to display assigned keys.
 
-- **Editing your notes**. Check the questions and answers after importing. You can rewrite the answer in place and keep your checks when the prompt, note, heading path and format stay the same. New questions start unchecked. If you rename, split, combine or move a question to a different section, add any missing checks yourself.
-- **Duplicates** in the same section get a warning instead of boxes. Click the warning to find the other copy. They still count toward the total. Direct edits that create a conflict clear the affected checks and individual skips. For conflicts introduced by a rule change, you can restore the previous rules before confirming.
+- **Edit in reading view.** The note icon opens a margin note saved to the Markdown file as a foldable callout. Hover over an answer or use its context menu to edit it. Right-click between questions to insert one, or hover at the bottom left to append a new question. The plugin checks the current text before saving.
+- **Titles and reviews.** Numbers are part of a title. Inserting a question leaves other titles alone. Changing an answer preserves reviews. A renamed section may offer to keep checks when the prompts, order and hierarchy still match. You can restore individual checks manually.
+- **Disable matching.** Toggle any heading level or turn off heading or prefix matching. The Learn banner lets you keep or restore the rules. Inactive formats retain their notes and review history.
+- **Missing notes.** Open the missing file in the group and select an ungrouped note with a matching outline to restore its memberships and reviews.
+- **Matching titles.** Reviews are independent by default. Ambiguous duplicates within one section pause until they can be distinguished. With **Sync reviews for matching titles** on, matching titles in all active review groups in the current vault share the lowest count, including zero. Answers may differ. Hover or click the information icon for the number affected. Turning the setting off keeps the current counts and stops future sharing.
 - **Deleting a group** keeps progress by default. You can also erase the checks for notes used only by that group. Notes shared with other groups keep their checks. The notes themselves and skip preferences are preserved.
 
 If something goes wrong, [open an issue](https://github.com/Ezra-Wan/obsidian-recall-rounds/issues) with a short invented example, your Obsidian version, and what you expected to happen. Please keep your vault and `data.json` private. They can contain paths, headings, and question text.
