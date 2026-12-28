@@ -3,7 +3,7 @@
   "name": "Recall Rounds · 背大题",
   "version": "3.4.0",
   "minAppVersion": "1.7.2",
-  "isDesktopOnly": true,
+  "isDesktopOnly": false,
   "description": "在笔记里背大题，逐题打卡，分组抽背。",
   "author": "Ezra-Wan"
 }

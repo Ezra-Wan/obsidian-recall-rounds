@@ -984,3 +984,128 @@ body .xr-ctrl button.xr-favorite svg{height:14px;width:14px;flex:none;stroke-wid
 body .xr-ctrl button.xr-favorite:is(:focus-visible,:hover){background:var(--background-modifier-hover)}
 body .xr-ctrl button.xr-favorite:is([aria-pressed=true],:hover){color:var(--color-orange,#ca752b)}
 body .xr-ctrl button.xr-favorite[aria-pressed=true] svg{fill:currentColor}
+
+/* Learn in Obsidian's mobile drawer. Keep desktop density and placement independent. */
+body.is-mobile button.sv-launcher.sv-fallback{
+  width:44px;height:44px;padding:0;border-radius:50%;
+  inset-inline-start:max(10px,env(safe-area-inset-left,0px));
+  bottom:calc(14px + env(safe-area-inset-bottom,0px));
+  color:var(--interactive-accent);touch-action:manipulation
+}
+body.is-mobile button.sv-launcher.sv-fallback[aria-expanded=false]{color:var(--interactive-accent)}
+body.is-mobile button.sv-fallback .sv-launcher-text,
+body.is-mobile button.sv-fallback[hidden],
+body.is-mobile:has(.modal-container,.menu,.suggestion-container) button.sv-fallback,
+body.is-mobile.is-keyboard-open button.sv-fallback{display:none!important}
+/* Keep Learn tools at the host text size. Group titles follow the reading preference. */
+body.is-mobile .sv-panel{
+  --sv-switch-height:max(34px,calc(var(--sv-size,20px) * 2));
+  --sv-switch-icon:calc(var(--sv-size,20px) * .5 + 10px);
+  --sv-digits:max(15px,calc(var(--sv-size,20px) - 2px));
+  font-size:16px
+}
+body.is-mobile .sv-panel .sv-header{height:48px;padding-inline:10px 8px;gap:0}
+body.is-mobile .sv-panel .sv-drawer .sv-head-tools{flex:1;justify-content:flex-end}
+body.is-mobile .sv-panel .sv-drawer .sv-import{width:auto;gap:6px;padding-inline:7px;margin-inline-end:auto;font-size:1em}
+body.is-mobile .sv-panel .sv-drawer .sv-import .sv-import-name{font-size:1em}
+body.is-mobile .sv-panel button.sv-icon{height:44px;width:44px;--icon-size:20px}
+body.is-mobile .sv-panel button.sv-icon svg{width:20px;height:20px}
+body.is-mobile .sv-panel .sv-sections:not(.sv-detail)>.sv-section{
+  --main:44px;--head:44px;--data:48px;--gap:5px;--top:10px;--bottom:14px;--gutter:12px
+}
+body.is-mobile .sv-panel .sv-sections:not(.sv-detail) .sv-kind button.sv-tail{
+  width:44px;height:44px;opacity:1;margin:0;margin-inline-start:auto
+}
+body.is-mobile .sv-panel .sv-kind .sv-mode{width:92px;height:var(--sv-switch-height);border-radius:10px}
+body.is-mobile .sv-panel .sv-mode-thumb{border-radius:8px}
+body.is-mobile .sv-panel .sv-kind .sv-mode button.sv-mode-option{height:44px;margin-block:calc((var(--sv-switch-height) - 48px) / 2)}
+body.is-mobile .sv-panel .sv-kind .sv-mode button.sv-mode-option svg{height:var(--sv-switch-icon);width:var(--sv-switch-icon)}
+body.is-mobile .sv-panel .sv-group-row .sv-data{align-items:center}
+body.is-mobile .sv-panel .sv-group-row .sv-bank-line{margin-bottom:0}
+body.is-mobile .sv-panel .sv-group-row .sv-bank-pick{
+  -webkit-touch-callout:none;-webkit-user-select:none;touch-action:pan-y
+}
+body.is-mobile .sv-panel .sv-group-row .sv-ops button.sv-icon{height:var(--main);width:var(--main)}
+body.is-mobile .sv-panel .sv-group-row .sv-ops .sv-go svg{width:22px;height:22px}
+body.is-mobile .sv-panel .sv-group-row .sv-ops .sv-primary svg{width:19px;height:19px}
+/* Keep the count, title and action on a single baseline in the drawer. */
+body.is-mobile .sv-panel .sv-group-row .sv-summary .sv-meter{display:none}
+body.is-mobile .sv-panel .sv-group-row .sv-summary{display:flex;flex-direction:row;align-items:center;height:44px}
+body.is-mobile .sv-panel .sv-group-row .sv-summary .sv-bank-line{display:flex;min-width:0;align-items:center;height:100%}
+body.is-mobile .sv-panel .sv-group-row .sv-summary .sv-bank-line button.sv-count{
+  min-width:44px;height:44px;min-height:44px;width:auto;align-self:center;justify-content:center;margin:0;margin-inline-start:auto;
+  font-size:var(--sv-digits);font-weight:500;line-height:1.3;color:var(--text-muted)
+}
+body.is-mobile .sv-panel .sv-group-row .sv-summary .sv-bank-line :is(button.sv-bank-pick,input.sv-rename-input){
+  min-width:0;flex:1;width:auto;height:44px;line-height:1.3;font-weight:600;font-size:var(--sv-size,20px)
+}
+body.is-mobile .sv-panel[data-minimal=false] .sv-group-row .sv-bank-line button.sv-count.has-ratio{gap:8px}
+body.is-mobile .sv-panel[data-minimal=false] .sv-group-row .sv-bank-line button.sv-count.has-ratio::before{
+ content:"";width:17px;height:17px;flex:none;border-radius:50%;
+ background:conic-gradient(var(--sv-ring-color,var(--accent)) var(--sv-ratio),var(--background-modifier-border-hover,var(--background-modifier-border)) 0);
+ -webkit-mask:radial-gradient(transparent 5.5px,#000 6.3px);
+ mask:radial-gradient(transparent 5.5px,#000 6.3px)
+}
+body.is-mobile .sv-panel .sv-quiz .sv-group-list.sv-filtered{--sv-ring-color:var(--color-red,#e0525b)}
+body.is-mobile .sv-panel .sv-recall .sv-group-list{--sv-ring-color:var(--sv-mint)}
+body.is-mobile .sv-panel :is(.sv-action,.sv-text-button,.sv-tool-file){min-height:40px}
+body.is-mobile .xr-dialog :is(.xr-note,.xr-folder-line){min-height:44px}
+body.is-mobile .xr-dialog .xr-folder-line .xr-folder-arrow{min-width:36px;min-height:42px}
+body.is-mobile .xr-dialog :is(input[type=text],input[type=search],textarea),
+body.is-mobile .sv-panel :is(input[type=text],textarea){font-size:16px}
+body.is-mobile .xr-dialog :is(.xr-save,.xr-remove,.xr-close){min-height:44px}
+body.is-mobile .sv-panel button:not(.sv-mode-option,.sv-bank-pick),body.is-mobile .xr-dialog button{touch-action:manipulation}
+
+body.is-mobile .sv-prefs{--sv-pref-hit:42px}
+body.is-mobile .sv-prefs input[type=color]{
+  width:44px;height:44px;min-width:44px;min-height:44px;padding:8px;box-sizing:border-box
+}
+body.is-mobile .sv-prefs input[type=color]::-webkit-color-swatch-wrapper{padding:0;width:28px;height:28px}
+body.is-mobile .sv-prefs input[type=color]::-webkit-color-swatch{width:28px;height:28px;box-sizing:border-box;border-radius:50%}
+body.is-mobile .sv-prefs :is(input[type=text],select){font-size:16px}
+body.is-mobile .sv-prefs :is(.sv-color,.sv-pref-choices button,.sv-pref-tabs button.sv-segment){min-height:40px}
+
+/* WebView 110 discards a full color-mix declaration, including the empty progress track. */
+@supports not (color:color-mix(in srgb,red 10%,transparent)){
+  .sv-panel .sv-mode,.sv-panel .sv-summary .sv-meter,
+  body .sv-panel .sv-group-row .sv-ops .sv-go:disabled,
+  body .sv-panel .sv-ops button.sv-icon.sv-manage{background:var(--background-modifier-border)}
+  .sv-panel .sv-kind .sv-mode .sv-mode-thumb{background:var(--accent);opacity:.24}
+  .sv-panel .sv-kind .sv-mode[data-side=second] .sv-mode-thumb{background:var(--sv-alternate)}
+}
+
+/* A 44px target stays tappable even if the user picks a smaller mark. */
+body.is-mobile .xr-inline{white-space:normal;-webkit-user-select:none}
+body.is-mobile .xr-inline::before{content:"\200B"}
+body.is-mobile .xr-inline .xr-ctrl{
+  margin-inline-start:4px;max-width:calc(100% - 4px);box-sizing:border-box;white-space:nowrap;
+  vertical-align:middle;flex-wrap:wrap;line-height:1;-webkit-touch-callout:none
+}
+body.is-mobile .xr-inline .xr-ctrl :is(button.xr-btn,button.xr-favorite,button.xr-note-link,button.xr-question-menu){
+  display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;
+  width:44px;height:44px;min-width:44px;min-height:44px;flex:none;
+  padding:0;margin:0;border:0;border-radius:7px;background:none;box-shadow:none;
+  touch-action:manipulation;-webkit-user-select:none
+}
+body.is-mobile .xr-inline .xr-ctrl button.xr-btn.xr-skip{width:auto;min-width:52px;font-size:14px}
+body.is-mobile .xr-inline .xr-ctrl button.xr-question-menu{color:var(--text-muted)}
+body.is-mobile .xr-inline .xr-ctrl button:is(.xr-favorite,.xr-note-link,.xr-question-menu) svg{width:18px;height:18px}
+body.is-mobile .xr-inline .xr-ctrl button.xr-note-link.has-content::after{right:9px;top:9px}
+body.is-mobile .xr-inline .xr-ctrl button.xr-btn[aria-pressed=false]::before{
+  border:1.6px solid var(--text-muted);background:none
+}
+body.is-mobile .xr-inline .xr-ctrl[data-shape=square] button.xr-btn[aria-pressed]::before{border-radius:20%}
+body.is-mobile .xr-inline .xr-ctrl[data-shape=tick] button.xr-btn[aria-pressed=false]::before{border:0;color:var(--text-muted);opacity:.75}
+body.is-mobile .xr-inline .xr-ctrl button:is(.xr-btn,.xr-favorite,.xr-note-link,.xr-question-menu):active{background:var(--background-modifier-hover)}
+body.is-mobile .xr-inline .xr-ctrl button.xr-favorite[aria-pressed=false]{color:var(--text-muted)}
+body.is-mobile .xr-appearance-sample .xr-track{display:none}
+body.is-mobile .xr-appearance-sample .xr-ctrl button.xr-btn{min-width:32px;min-height:40px}
+body.is-mobile .xr-question{scroll-margin-block-start:1.25em}
+body.is-mobile .xr-study button.xr-write-hover,body.is-mobile .xr-study .xr-gap-hit{display:none}
+body.is-mobile .xr-study button.xr-new-question{min-height:44px}
+body.is-mobile .xr-study .xr-create-here button.xr-new-question{opacity:1;pointer-events:auto}
+body.is-mobile :is(.xr-write,.xr-margin-note) :is(textarea,input){font-size:16px}
+body.is-mobile :is(.xr-write-buttons,.xr-margin-note) button{min-height:40px}
+@supports not (color:color-mix(in srgb,red 10%,transparent)){
+  body .xr-ctrl button.xr-btn[aria-pressed=false]::before{border:1px solid var(--text-muted)}
+}

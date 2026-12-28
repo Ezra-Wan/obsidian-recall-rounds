@@ -4,6 +4,8 @@ Review short answers and essays inside your Obsidian notes. Group chapters, trac
 
 **3.4.0** · Obsidian desktop 1.7.2 or later · [简体中文](README.zh-CN.md) · [Install or update](#install-or-update) · [Changelog](CHANGELOG.md) · [Quiz Rounds for multiple choice](https://github.com/Ezra-Wan/obsidian-quiz-rounds)
 
+**Tablet build (unreleased)**　This branch has been tested in Obsidian on an Android tablet emulator. WebKit checks cover layout and touch at iPad screen sizes. Testing in Obsidian on an iPad is still pending. The Releases link below points to the desktop build.
+
 ## Install or update
 
 Download the matching ZIP from [Releases](https://github.com/Ezra-Wan/obsidian-recall-rounds/releases). Extract it and put the `xigai-mirror` folder in your vault’s `.obsidian/plugins/` directory. Reload Obsidian and enable Recall Rounds under **Settings → Community plugins**.
@@ -27,14 +29,14 @@ New vaults recognize level-three headings and lines starting with `Q:` or `Q：`
 | Action | How it works |
 | --- | --- |
 | Record a pass | In Reading view or Live Preview, click one of the three boxes beside a question. Click the last checked box to undo one pass. |
-| Check progress | The count shows how many questions you have reviewed at least once. The bar shows all three passes. Click the count for a breakdown by note. |
+| Check progress | The count shows how many questions you have reviewed at least once. On desktop, the bar shows all three passes. The tablet ring shows first-pass progress. Click the count for a breakdown by note. |
 | Review at random | Click the shuffle icon to open a question in the original note. Unseen questions come first. Questions with one check then appear more often than those with two. |
 | Focus on favorites | Star a question and move the switch to the star. Shuffle draws from the group’s favorites, including questions with all three checks. |
 | Write a note or edit an answer | In Reading view, click the note icon or right-click an answer and choose **Edit answer**. Saving writes to the Markdown file. |
 
 Click **+** to group notes across folders. Double-click a group name to rename it. Right-click to edit or delete the group. A note can belong to multiple groups and shares its checks across them.
 
-Under **Learn → Appearance**, turn on **Minimal mode** to place a short progress bar below the count. Hover over the switch row to reveal **+**. Right-click or long-press a group name to edit it. With Quiz Rounds enabled, the two plugins share a panel and appearance settings. Each manages its own groups.
+Under **Learn → Appearance**, turn on **Minimal mode** for a short progress bar on desktop or just the count on a tablet. Swipe the tablet switch to show favorites. In Reading view, tap **…** beside a question to edit the answer or insert a question. Right-click or long-press a group name to edit it. With Quiz Rounds enabled, the two plugins share a panel and appearance settings. Each manages its own groups.
 
 ## Edits and recovery
 

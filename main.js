@@ -385,6 +385,43 @@ function el(parent,cls,text,tag="div"){
  if(text!=null)e.textContent=text
  parent.appendChild(e);return e
 }
+
+// Android may snap the event target to the next button even though the down
+// coordinate is still inside this one. Only correct a completed tap in this row.
+function bindTouchActions(row){
+ let tap
+ function at(e){
+  const button=row.ownerDocument.elementFromPoint(e.clientX,e.clientY)?.closest("button")
+  return button&&row.contains(button)?button:null
+ }
+ row.addEventListener("pointerdown",e=>{
+  tap=null
+  if((e.pointerType!=="touch"&&e.pointerType!=="pen")||!e.isPrimary||e.button!==0)return
+  tap={id:e.pointerId,button:at(e),x:e.clientX,y:e.clientY}
+ })
+ row.addEventListener("pointermove",e=>{
+  if(tap&&tap.id===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>10)tap.moved=true
+ })
+ row.addEventListener("pointercancel",()=>{tap=null})
+ row.addEventListener("pointerup",e=>{
+  if(!tap||tap.id!==e.pointerId)return
+  if(tap.moved||at(e)!==tap.button)tap.button=null
+  tap.time=Date.now()
+ })
+ row.addEventListener("click",e=>{
+  const pressed=tap
+  tap=null
+  if(!e.detail||!pressed?.time||Date.now()-pressed.time>600)return
+  const actual=e.target.closest("button")
+  if(actual===pressed.button)return
+  e.preventDefault();e.stopImmediatePropagation()
+  if(pressed.button&&row.isConnected&&row.contains(pressed.button))pressed.button.click()
+ },true)
+ // Two quick marks must not trigger the reader's double-tap-to-edit gesture.
+ for(const event of ["touchstart","touchend","dblclick"]){
+  row.addEventListener(event,e=>e.stopPropagation(),{passive:true})
+ }
+}
 function btn(p,t,title,fn){
  const b=el(p,"xr-btn",t,"button");b.title=title;b.setAttribute("aria-label",title)
  b.onmousedown=e=>{e.stopPropagation();e.preventDefault()}
@@ -1259,6 +1296,7 @@ function studyRowMenu(row,Menu,items){
  }
  // In minimal mode the edit button is tucked into this menu. Some touch
  // hosts omit contextmenu, others send it before or after the long press.
+ const touchMenu=()=>row.closest?.('.sv-panel[data-minimal="true"],body.is-mobile .sv-panel')
  let hold=null,opened=false
  function cancelHold(){
   if(hold)clearTimeout(hold.timer)
@@ -1267,10 +1305,10 @@ function studyRowMenu(row,Menu,items){
  row.onpointerdown=e=>{
   cancelHold();opened=false
   if((e.pointerType!=="touch"&&e.pointerType!=="pen")||!e.isPrimary||e.button!==0||
-     !row.closest?.('.sv-panel[data-minimal="true"]')||e.target.closest("button:not(.sv-bank-pick),input"))return
+     !touchMenu()||e.target.closest("button:not(.sv-bank-pick),input"))return
   hold={id:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
    hold=null
-   if(!row.isConnected||!row.closest('.sv-panel[data-minimal="true"]'))return
+   if(!row.isConnected||!touchMenu())return
    opened=true
    show(e)
   },480)}
@@ -1279,6 +1317,13 @@ function studyRowMenu(row,Menu,items){
   if(hold&&e.pointerId===hold.id&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>9)cancelHold()
  }
  row.onpointerup=row.onpointercancel=row.onlostpointercapture=cancelHold
+ // Android synthesizes a click outside the menu on release. Only suppress it
+ // after a long press actually opened this row’s menu; normal scrolling is native.
+ row.addEventListener?.("touchend",e=>{
+  if(!opened)return
+  if(e.cancelable)e.preventDefault()
+  e.stopPropagation()
+ },{passive:false})
  row.oncontextmenu=e=>{
   cancelHold()
   if(opened){e.preventDefault();e.stopPropagation();return}
@@ -1340,21 +1385,43 @@ function studyGroupHead(ui,{labels,icons,caption,createTitle,create,filtered,cha
  }
  rail.onpointerdown=e=>{
   if(e.button!==0||e.isPrimary===false||drag)return
-  suppress=false;drag={id:e.pointerId,x:e.clientX,y:e.clientY,slid:false}
+  suppress=false
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,slid:false,touch:e.pointerType==="touch"||e.pointerType==="pen"}
   try{e.target.setPointerCapture(e.pointerId)}catch{}
  }
  rail.onpointermove=e=>{
   if(!drag||drag.id!==e.pointerId)return
-  if(!drag.slid&&Math.abs(e.clientX-drag.x)<4)return
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+  if(drag.touch){
+   // A short directional swipe works even when it never crosses the centre.
+   // A vertical pan belongs to the scroll view, not to either button.
+   if(Math.abs(dy)>9&&Math.abs(dy)>Math.abs(dx))drag.vertical=true
+   if(drag.vertical||(!drag.slid&&Math.abs(dx)<9))return
+   const rtl=rail.ownerDocument.defaultView?.getComputedStyle?.(rail)?.direction==="rtl"
+   const travel=dx*(rtl?-1:1)/28
+   thumb.style.setProperty("--sv-slide",String(Math.max(0,Math.min(1,index+travel))))
+  }else{
+   if(!drag.slid&&Math.abs(dx)<4)return
+   thumb.style.setProperty("--sv-slide",String(position(e)))
+  }
   drag.slid=true;rail.classList.add("is-sliding")
-  thumb.style.setProperty("--sv-slide",String(position(e)))
  }
  function release(e,cancel){
   if(!drag||drag.id!==e.pointerId)return
-  const moved=drag.slid
+  const gesture=drag
   drag=null;rail.classList.remove("is-sliding")
   thumb.style.removeProperty("--sv-slide")
-  if(!moved)return
+  if(gesture.touch){
+   const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y
+   const swipe=Math.abs(dx)>=10&&Math.abs(dx)>Math.abs(dy)*1.25
+   suppress=cancel||gesture.slid||gesture.vertical||swipe||Math.abs(dy)>9
+   if(!cancel&&!gesture.vertical&&swipe){
+    const rtl=rail.ownerDocument.defaultView?.getComputedStyle?.(rail)?.direction==="rtl"
+    select((dx>0)!==rtl?1:0)
+   }
+   return
+  }
+  if(!gesture.slid)return
   suppress=true
   const r=rail.getBoundingClientRect()
   if(!cancel&&e.clientY>=r.top-12&&e.clientY<=r.bottom+12)select(position(e)>=.5?1:0)
@@ -1490,6 +1557,10 @@ function studyGroupRow(list,options){
  const count=row.querySelector(".sv-count")
  if(count){
   if(options.quantity!=null)count.textContent=String(options.quantity)
+  if(total&&!options.solid&&row.ownerDocument?.body?.classList?.contains("is-mobile")){
+   count.style.setProperty("--sv-ratio",ratio+"%")
+   count.classList.add("has-ratio")
+  }
   count.title=options.quantity!=null?"":description+(details?.label?" · "+details.label:"")
  }
  if(options.solid){
@@ -1650,7 +1721,10 @@ function studyGroupEditor(dialog,model){
  })
  draw()
  if(focus==="delete"){root.querySelector(".xr-remove")?.click();return}
- if(focus==="notes")filter.focus()
+ // Keep the note tree visible until the user explicitly taps a text field.
+ if(root.ownerDocument.body?.classList?.contains("is-mobile")){
+  if(root.contains?.(root.ownerDocument.activeElement))root.ownerDocument.activeElement?.blur?.()
+ }else if(focus==="notes")filter.focus()
  else {field.focus();if(deck)field.select()}
  if(seed){
   const anchor=list.querySelector("input[data-note]:checked")
@@ -2281,7 +2355,7 @@ preferenceSections.push({
    valid,check:preview,changed,reindex:true,apply:patch=>{patch.matching=draft},dispose:()=>win.clearTimeout(timer)}
  }
 })
-const lookDefaults={size:8.5,shape:"square",colors:[null,null,null]}
+const lookDefaults={size:Platform?.isMobile?20:8.5,shape:"square",colors:[null,null,null]}
 function checkmarkLook(value){
  const size=Number(value?.size)
  return {
@@ -2626,7 +2700,7 @@ module.exports=class Study extends Plugin{
    if(!this.dead&&typeof reply==="function")reply(true)
   }))
   w.trigger?.("study-view:recall-v1",true)
-  this.studyArea=joinStudyArea(this,{ItemView,PluginSettingTab,setIcon,addIcon,removeIcon,Menu,Notice},{
+  this.studyArea=joinStudyArea(this,{ItemView,PluginSettingTab,Platform,setIcon,addIcon,removeIcon,Menu,Notice},{
    inspect:(path,text,file)=>this.inspectRecall(path,text,file),
    coverage:()=>this.recallCoverage(),imported:()=>this.refresh(),
    importRules:()=>{
@@ -3433,14 +3507,17 @@ module.exports=class Study extends Plugin{
     }
     await w.revealLeaf(leaf)
    }else{
-    const {mode,source}=(inMain(active)?active:leaf)?.getViewState?.()?.state||{}
+    // Newly opened review notes can be read without summoning the soft keyboard.
+    const {mode,source}=this.app.isMobile?{mode:"preview"}:(inMain(active)?active:leaf)?.getViewState?.()?.state||{}
     await leaf.openFile(file,{active:true,...(mode==="preview"||mode==="source"?{state:{mode,source}}:{})})
    }
    const view=leaf.view
    if(!current()||view.file!==file||revision(view.getViewData())!==q.rev)return wait()
    w.containerEl?.ownerDocument?.defaultView?.focus?.()
-   w.setActiveLeaf(leaf,{focus:true})
-   view.setEphemeralState({line:q.line,focus:true})
+   this.studyArea?.returnToNote?.()
+   const focus=!this.app.isMobile
+   w.setActiveLeaf(leaf,{focus})
+   view.setEphemeralState({line:q.line,focus})
    if(view.getMode()==="source"){
     const at={line:q.line,ch:0}
     view.editor.setCursor(at)
@@ -3481,7 +3558,7 @@ module.exports=class Study extends Plugin{
     return row?.key===q.key&&row.line===q.line&&row.rev===q.rev
    })
    if(!target){frame=win.requestAnimationFrame(find);return}
-   if(reading)target.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"})
+   if(reading)target.scrollIntoView({block:this.app.isMobile?"start":"center",inline:"nearest",behavior:"instant"})
    target.classList.add("xr-jump-target")
   }
   frame=win.requestAnimationFrame(find)
@@ -3962,6 +4039,7 @@ module.exports=class Study extends Plugin{
   const overall=this.overall(q)
   if(overall===true)return
   const wrap=el(p,"xr-ctrl",null,"span"),k=this.mark(q),off=this.skipped(q)
+  if(this.app?.isMobile)bindTouchActions(wrap)
   styleChecks(wrap,this.s.options.appearance)
   if(!off)colors.forEach((color,j)=>{
    const b=btn(wrap,k>j?"✓":"",k===j+1?t("撤销第 "+k+" 次","Undo review "+k):t("记为 "+(j+1)+" 次","Mark review "+(j+1)),()=>{
@@ -3987,6 +4065,22 @@ module.exports=class Study extends Plugin{
    note.classList.toggle("has-content",q.hasRemark)
    note.setAttribute("aria-expanded","false")
    if(setIcon)setIcon(note,"message-square-text")
+   if(this.app?.isMobile&&Menu){
+    // Touch devices have no reliable hover affordance on an answer.
+    const more=btn(wrap,"",t("题目操作","Question actions"),()=>{
+     if(!this.valid(q))return
+     const menu=new Menu()
+     addReadingActions(menu,this,q)
+     if(this.overall(q)==null)menu.addItem(item=>item.setTitle(t("免背此题","Skip this question")).setIcon("minus-circle").onClick(()=>{
+      if(this.valid(q)&&!this.skipped(q))this.setQuestion(q,true)
+     }))
+     const box=more.getBoundingClientRect()
+     menu.showAtPosition({x:box.left+box.width/2,y:box.bottom},more.ownerDocument)
+    })
+    more.className="xr-question-menu"
+    if(setIcon)setIcon(more,"ellipsis");else more.textContent="…"
+    return
+   }
   }
   if(overall==null)btn(wrap,off?t("恢复","Restore"):"−",off?t("恢复此题","Include this question"):t("免背此题","Skip this question"),()=>{this.setQuestion(q,!off)}).classList.add("xr-skip")
  }
@@ -4143,6 +4237,7 @@ function joinStudyArea(plugin,api,part){
     groupEditIcon:editIcon.id,
     sync(){if(!ended)host?.sync()},
     show(){if(!ended)return host?.show()},
+    returnToNote(){if(!ended)host?.returnToNote?.()},
     inspect(id){if(!ended)return host?.enterLibrary?.(id)},
     locate(path,line){if(!ended)return host?.locate?.(path,line)},
     changed(){if(!ended)host?.revisit?.()},
@@ -4229,6 +4324,7 @@ function freshBankPath(vault,name,quiz,recall){
 
 function studySurface(plugin,api,primary){
   const {app}=plugin,w=app.workspace;
+  const mobile=!!(app.isMobile||api.Platform?.isMobile);
   const {ItemView,PluginSettingTab,setIcon,Menu,Notice}=api;
   const type='study-view-area-v2',parts=new Map();
   const doc=w?.containerEl?.ownerDocument||globalThis.document;
@@ -4236,12 +4332,23 @@ function studySurface(plugin,api,primary){
   const ordered=()=>[...parts.values()].sort((a,b)=>a.order-b.order);
   const title=()=> 'Learn';
   const panelName=()=>[parts.has('quiz')?'Quiz':'',parts.has('recall')?'Recall':''].filter(Boolean).join(' & ')||title();
+  function inDrawer(leaf,drawer){
+    if(!drawer||leaf?.getRoot?.()!==drawer)return false;
+    const content=leaf.view?.contentEl;
+    return !content||drawer.activeTabContentEl?.contains?.(content)!==false;
+  }
+  function returnToNote(){
+    if(!mobile||dead)return;
+    const drawer=w.leftSplit;
+    if(drawer&&!drawer.collapsed&&!drawer.isPinned&&!drawer.pinned&&inDrawer(leaves()[0],drawer))drawer.collapse?.();
+  }
   // The saved preference may be on while the dock or its tab is hidden.
   function showing(){
     if(!primary.visible())return false;
     if(!ItemView||!plugin.registerView)return true;
     const leaf=leaves()[0];
     if(!leaf||leaf.getRoot?.()?.collapsed)return false;
+    if(mobile&&leaf.getRoot?.()===w.leftSplit&&!inDrawer(leaf,w.leftSplit))return false;
     const group=leaf.parent;
     if(group?.activeLeaf&&group.activeLeaf!==leaf)return false;
     if(!group?.activeLeaf&&Number.isInteger(group?.currentTab)&&group.children?.[group.currentTab]!==leaf)return false;
@@ -4319,6 +4426,7 @@ function studySurface(plugin,api,primary){
   }
   function useWindow(leaf,where){
     stopTracking();
+    if(mobile)return;
     const win=leaf?.view?.containerEl?.ownerDocument?.defaultView;
     if(!win||win===doc?.defaultView||win.closed||describe(leaf)?.side!=='window')return;
     const desired=where&&windowSize(where);
@@ -4372,7 +4480,7 @@ function studySurface(plugin,api,primary){
     changed();
   }
   function remember(leaf){
-    if(sizing||settling===leaf)return;
+    if(mobile||sizing||settling===leaf)return;
     const where=describe(leaf);
     if(!where||dead||JSON.stringify(where)===JSON.stringify(position))return;
     if(where.side==='window'){
@@ -4386,6 +4494,8 @@ function studySurface(plugin,api,primary){
     position=where;pref('position',where);
   }
   function newLeaf(where){
+    // A mobile drawer has tabs, not desktop splits. Ignore any saved popout geometry.
+    if(mobile)return w.getLeftLeaf?.(false);
     if(where.side==='window'&&w.openPopoutLeaf){
       try{
         return w.openPopoutLeaf({size:windowSize(where)});
@@ -4408,7 +4518,7 @@ function studySurface(plugin,api,primary){
   }
   function resize(leaf,where){
     const g=leaf?.parent,split=g?.parent,list=split?.children||[];
-    if(where.tab||where.side==='window'||list.length!==2||!list.includes(g)||g.children?.length!==1)return;
+    if(mobile||where.tab||where.side==='window'||list.length!==2||!list.includes(g)||g.children?.length!==1)return;
     const other=list.find(x=>x!==g);
     if(!g.setDimension||!other?.setDimension)return;
     const n=Math.max(12,Math.min(88,Number(where.percent)||(where.side==='left'?50:42)));
@@ -4418,6 +4528,7 @@ function studySurface(plugin,api,primary){
     if(dead||!ready||!ItemView||!plugin.registerView)return;
     const existing=leaves().slice();
     if(!primary.visible()){
+      returnToNote();
       if(existing.length)remember(existing[0]);
       stopTracking();
       for(const leaf of existing)leaf.detach();
@@ -4783,7 +4894,7 @@ function studySurface(plugin,api,primary){
   }
   async function enterLibrary(mode='import',source=null){
     if(dead)return;
-    if(!view?.body||!primary.visible())await openLearn();
+    if(!view?.body||!primary.visible()||(mobile&&!showing()))await openLearn();
     if(!view?.body||dead)return;
     if(mode==='import')importPage();
     else if(mode==='note'){
@@ -4833,7 +4944,8 @@ function studySurface(plugin,api,primary){
   const appearance=pref('look')||{};
   let minimal=appearance.minimal===true;
   let size=[16,19,22].includes(appearance.size)?appearance.size:19;
-  let fontSize=[13,14,15,16].includes(appearance.fontSize)?appearance.fontSize:14;
+  const fontSizes=mobile?[16,18,20]:[13,14,15,16],defaultFontSize=mobile?20:14;
+  let fontSize=fontSizes.includes(appearance.fontSize)?appearance.fontSize:defaultFontSize;
   let color=/^#[0-9a-f]{6}$/i.test(appearance.color)?appearance.color:null;
   function decorate(node){
     if(!node)return;
@@ -4866,6 +4978,8 @@ function studySurface(plugin,api,primary){
         alternative=button(doc.body,'sv-launcher sv-fallback',title(),activate,launcherIcon);
         if(alternative.firstElementChild)elem(alternative,'span','sv-launcher-text',title());
       }
+      // Keep the shortcut out of the vault switcher while the left drawer is open.
+      if(mobile)alternative.hidden=w.leftSplit?.collapsed===false;
       decorate(alternative);
     }else{alternative?.remove();alternative=null}
   }
@@ -4904,7 +5018,7 @@ function studySurface(plugin,api,primary){
     });
     const fontLabel=t('面板字号','Panel font size');
     const fonts=preferenceChoices(row(fontLabel),fontLabel,
-      [13,14,15,16].map(n=>[n,n+' px']),fontSize,n=>{fontSize=n;apply(true)});
+      fontSizes.map(n=>[n,n+' px']),fontSize,n=>{fontSize=n;apply(true)});
     const apply=save=>{
       minimalSwitch.checked=minimal;
       sizes(size);fonts(fontSize);
@@ -4918,7 +5032,7 @@ function studySurface(plugin,api,primary){
       if(save)pref('look',minimal?{size,color,fontSize,minimal}:{size,color,fontSize});
     };
     const reset=button(head,'sv-text-button sv-pref-reset',t('恢复默认','Reset'),()=>{
-      minimal=false;color=null;size=19;fontSize=14;apply(true);
+      minimal=false;color=null;size=19;fontSize=defaultFontSize;apply(true);
     });
     reset.setAttribute('aria-label',name+' · '+reset.textContent);
     input.oninput=()=>{color=input.value;apply(false)};
@@ -4950,7 +5064,7 @@ function studySurface(plugin,api,primary){
         this.importButton=button(tools,'sv-icon sv-import',t('导入题库','Import questions'),()=>enterLibrary(),'file-input');
         this.importText=elem(this.importButton,'span','sv-import-name',t('导入题库','Import questions'));
         this.importText.hidden=true;
-        if(Menu)button(tools,'sv-icon sv-move',t('移动 Learn','Move Learn'),moveMenu,'panels-top-left');
+        if(!mobile&&Menu)button(tools,'sv-icon sv-move',t('移动 Learn','Move Learn'),moveMenu,'panels-top-left');
         button(tools,'sv-icon sv-settings',t('Learn 设置','Learn settings'),()=>settings(),'settings');
         button(tools,'sv-icon sv-fold',t('收起 Learn','Hide Learn'),()=>{
           if(primary.visible())primary.toggle();
@@ -4994,6 +5108,15 @@ function studySurface(plugin,api,primary){
         if(this.lastTitle!==name){
           this.lastTitle=name;
           this.leaf.updateHeader?.();
+        }
+        if(mobile){
+          // Obsidian already draws the plugin icon and title above a drawer tab.
+          const native=this.leaf.getRoot?.()===w.leftSplit;
+          this.brand.hidden=!!label||native;
+          this.heading.hidden=native&&!label;
+          this.importText.hidden=!!label||!native;
+          this.head.classList.toggle("sv-drawer",native);
+          return;
         }
         const tabs=this.containerEl?.closest?.('.workspace-tabs');
         const bar=tabs?.querySelector(':scope > .workspace-tab-header-container');
@@ -5202,16 +5325,17 @@ function studySurface(plugin,api,primary){
     if(dead)return;
     ready=true;
     const Observer=doc?.defaultView?.ResizeObserver;
-    if(Observer&&ribbon){
+    if(Observer&&(ribbon||mobile)){
       watch=new Observer(launcher);
-      watch.observe(ribbon);
+      if(ribbon)watch.observe(ribbon);
+      if(mobile&&w.leftSplit?.containerEl)watch.observe(w.leftSplit.containerEl);
     }
     requested=primary.visible();
     launcher();schedule();
   }
   if(w?.onLayoutReady)w.onLayoutReady(begin);else begin();
   return {
-    sync,settings,enterLibrary,revisit,locate,show:()=>schedule(null,true),
+    sync,settings,enterLibrary,revisit,locate,returnToNote,show:()=>schedule(null,true),
     add(p){
       parts.set(p.id,p);refresh();
       if(freshHeight&&parts.size>1){

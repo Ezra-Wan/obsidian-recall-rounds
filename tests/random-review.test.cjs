@@ -1005,3 +1005,19 @@ test("favoriting is unavailable in ungrouped notes or for ambiguous questions, a
  assert.equal(p.remapRecords(x=>x==="A.md"?"Folder/A.md":x),true)
  assert.equal(JSON.parse(Object.keys(p.s.favorites)[0])[0],"Folder/A.md")
 })
+
+test("mobile review opens new questions for reading and returns from Learn even for an existing note",async()=>{
+ const {p,leaf,run,workspace}=await fixture({"a.md":"### A\nanswer"},{groups:{"a.md":1}})
+ p.app.isMobile=true
+ const history=[]
+ p.studyArea={returnToNote:()=>history.push("dismiss")}
+ leaf.getViewState=()=>({state:{file:leaf.view.file?.path,mode:"source"}})
+ leaf.openFile=async(file,opts)=>{leaf.view.file=file;history.push(["open",opts.state.mode])}
+ leaf.view.setEphemeralState=opts=>history.push(["jump",opts.line,opts.focus])
+ workspace.setActiveLeaf=(_,opts)=>history.push(["active",opts.focus])
+ workspace.revealLeaf=async()=>history.push("existing")
+ await run()
+ await run()
+ const steps=["dismiss",["active",false],["jump",0,false]]
+ assert.deepEqual(history,[["open","preview"],...steps,"existing",...steps])
+})
