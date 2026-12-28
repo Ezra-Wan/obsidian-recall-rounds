@@ -3320,7 +3320,7 @@ module.exports=class Study extends Plugin{
     if(draft.options.syncByTitle){
      const {grouped,incomplete}=titleGroups(this,analyzed,draft)
      if(patch.syncByTitle&&!this.s.options.syncByTitle&&incomplete)throw Object.assign(Error("Index pending"),{code:"INDEX_PENDING"})
-     if(patch.syncByTitle&&!this.s.options.syncByTitle)draft.pendingTitleSync={marks:{},count:0}
+     if(patch.syncByTitle&&!this.s.options.syncByTitle)draft.pendingTitleSync??={marks:{},count:0}
      useLowestMarks(draft,grouped)
     }
     if(review==="start"){
@@ -3494,7 +3494,14 @@ module.exports=class Study extends Plugin{
   }else await workspace.getLeaf("tab").openFile(file,{active:true,state:{mode:"preview"}})
   return file
  }
- // One durable decision for the current activation, independent of rule changes.
+ // Keep confirmations visible when a note check or import draft hides the group panel.
+ bannerParent(){return this.dock?.closest?.(".sv-panel")||this.dock}
+ placeBanner(bar){
+  const parent=this.bannerParent()
+  if(parent===this.dock)parent.prepend(bar)
+  else parent.insertBefore(bar,this.dock.parentElement)
+ }
+ // A pending decision also survives turning sync off and back on.
  showSyncBanner(){
   const pending=this.s.pendingTitleSync
   if(this.dead||!pending||this.s.pendingRules||!this.studyVisible||!this.dock){
@@ -3504,11 +3511,11 @@ module.exports=class Study extends Plugin{
   const t=localText(this),on=this.s.options.syncByTitle
   const count=pending.count
   const key=JSON.stringify([this.guideLang,on,count])
-  if(this.syncBanner?.parentElement===this.dock&&this.syncBanner.key===key)return
+  if(this.syncBanner?.parentElement===this.bannerParent()&&this.syncBanner.key===key)return
   this.syncBanner?.remove()
   const bar=this.syncBanner=el(this.dock,"xr-rule-banner xr-sync-banner",null,"section")
   bar.key=key
-  this.dock.prepend(bar)
+  this.placeBanner(bar)
   const body=el(bar,"xr-rule-body")
   body.setAttribute("aria-live","polite")
   const title=on?t("是否保留同名题同步？","Keep matching titles in sync?"):t("是否保留同步后的打卡记录？","Keep the shared review counts?")
@@ -3519,13 +3526,6 @@ module.exports=class Study extends Plugin{
   const undo=keyboardButton(buttons,"xr-sync-restore",t("恢复原记录","Restore reviews"),()=>resolve("restore"))
   undo.title=t("关闭同步，将这些题恢复到同步前的打卡次数。","Turn off sync and restore the counts from before synchronization.")
   const keep=keyboardButton(buttons,"xr-sync-keep mod-cta",on?t("保留同步","Keep sync"):t("保留","Keep"),()=>resolve("keep"))
-  bar.ownerDocument?.defaultView?.requestAnimationFrame?.(()=>{
-   if(!bar.isConnected||this.syncBanner!==bar||this.dock?.hidden)return
-   const top=bar.closest?.(".sv-sections")
-   if(!top)return
-   const br=bar.getBoundingClientRect(),sr=top.getBoundingClientRect()
-   if(br.bottom>sr.bottom||br.top<sr.top)bar.scrollIntoView?.({block:"nearest"})
-  })
   const resolve=async action=>{
    if(undo.disabled||this.syncBanner!==bar)return
    keep.disabled=undo.disabled=true
@@ -3551,7 +3551,7 @@ module.exports=class Study extends Plugin{
   const t=localText(this),before=pending.before,current=matchingRules(this.s.options)
   if(!this.dock||!this.studyVisible)return
   const banner=this.ruleBanner??=el(this.dock,"xr-rule-banner",null,"section")
-  this.dock.prepend(banner)
+  this.placeBanner(banner)
   banner.replaceChildren()
   banner.lang=this.guideLang
   banner.setAttribute("aria-label",t("题目识别规则","Question matching"))

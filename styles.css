@@ -806,9 +806,9 @@ body .sv-panel .sv-ops button.sv-mistakes{padding-inline-start:1px}
  .sv-panel .sv-actions button{flex:1 0 100%}
  .sv-panel .sv-kind .sv-action .sv-symbol,.sv-panel .sv-mini{display:none}
 }
-.sv-recall .xr-rule-banner{width:100%;position:static;box-shadow:none;margin:0 0 12px;padding:10px;display:flex;flex-wrap:wrap;gap:8px}
-.sv-recall .xr-rule-actions{gap:5px}
-.sv-recall .xr-rule-actions button{padding:4px 8px;font-size:12px}
+.sv-panel .xr-rule-banner{width:100%;position:static;box-shadow:none;margin:0 0 12px;padding:10px;display:flex;flex-wrap:wrap;gap:8px}
+.sv-panel .xr-rule-actions{gap:5px}
+.sv-panel .xr-rule-actions button{padding:4px 8px;font-size:12px}
 
 /* Folder checkboxes only select the listed members of this group. */
 .xr-dialog .xr-bulk,.xr-dialog .xr-folder-label{display:flex;align-items:center;cursor:pointer;gap:7px;min-height:30px}
@@ -905,6 +905,7 @@ body .xr-study .xr-create-here button.xr-new-question::before{content:"+";margin
 .sv-prefs .xr-levels .xr-off-levels{grid-column:1/-1}
 
 /* Learn · on-demand source check, import and progress */
+body .sv-panel .sv-sections:not(.sv-detail) button.sv-full{margin-top:var(--gap,8px)}
 body .sv-panel button.sv-count{
  appearance:none;background:none;box-shadow:none;border:0;border-radius:4px;margin:0;margin-inline-start:auto;
  height:auto;min-height:0;padding:1px 0 1px 3px;cursor:pointer;font-variant-numeric:tabular-nums
@@ -942,13 +943,25 @@ body .sv-panel button.sv-tool.mod-cta{justify-content:center;margin-top:4px}
 .sv-panel .sv-bank-tools button.sv-action.sv-accent-text{color:var(--text-accent)}
 .sv-panel .sv-bank-tools .sv-tool-heading:has(>button:only-child){margin:0}
 .sv-panel .sv-bank-tools .sv-inspect-file .sv-label{min-width:4em;flex:1}
+/* Single-plugin popouts can have just 100px of working height. */
+@container sv-main (max-height:136px){
+ .sv-panel .sv-bank-tools{padding-block:3px;gap:2px}
+ .sv-panel .sv-bank-tools .sv-tool-heading,.sv-panel .sv-bank-tools .sv-check-source{margin-top:0}
+ .sv-panel .sv-bank-tools :is(.sv-tool-file,.sv-check-source){line-height:1.3}
+ body .sv-panel .sv-bank-tools button.sv-tool{min-height:26px;padding-block:3px}
+ body .sv-panel .sv-bank-tools button.sv-tool.mod-cta{position:static;margin-top:0}
+ .sv-panel .sv-bank-tools input.sv-name{height:24px;flex:none}
+ .sv-panel .sv-bank-tools textarea.sv-paste{min-height:38px;height:max(38px,100cqh - 62px)}
+}
 @container sv-main (max-width:300px){
  .sv-panel .sv-bank-tools .sv-inspect-file{flex-wrap:wrap;row-gap:0}
  .sv-panel .sv-bank-tools .sv-tool-count{font-size:12px}
 }
 
-.sv-recall .xr-sync-banner{border-radius:var(--radius-m,7px);padding:6px 8px;gap:4px}
-.sv-recall .xr-sync-banner .xr-rule-body{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:1px 5px;flex-basis:100%}
-.sv-recall .xr-sync-banner .xr-rule-body strong{font-size:var(--font-ui-small,13px)}
-.sv-recall .xr-sync-banner .xr-rule-detail{font-size:12px;margin-top:0}
-.sv-recall .xr-sync-banner .xr-rule-actions button{height:24px}
+.sv-panel .xr-sync-banner{border-radius:var(--radius-m,7px);padding:6px 8px;gap:4px}
+.sv-panel .xr-sync-banner .xr-rule-body{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:1px 5px;flex-basis:100%}
+.sv-panel .xr-sync-banner .xr-rule-body strong{font-size:var(--font-ui-small,13px)}
+.sv-panel .xr-sync-banner .xr-rule-detail{font-size:12px;margin-top:0}
+.sv-panel .xr-sync-banner .xr-rule-actions button{height:24px}
+/* Keep pending choices accessible on all Learn pages, including narrow popouts. */
+.sv-panel>.xr-rule-banner{width:auto;margin:4px var(--sv-pad);flex:0 0 auto;max-height:calc(100% - 42px);overflow:auto}

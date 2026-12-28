@@ -919,3 +919,15 @@ test("ordinary notes never get review actions or affect counts, including after 
  p.toggleFile(path,1)
  assert.equal(p.mark(questions()[0]),2)
 })
+
+test("turning sync off and on without deciding keeps the first unsynced counts",async()=>{
+ const {p,qs}=await sharedTitleFixture()
+ const before=structuredClone(p.s.pendingTitleSync)
+ await p.savePreferences({syncByTitle:false},true)
+ p.setMark(qs("B.md")[0],2)
+ await p.savePreferences({syncByTitle:true},true)
+ assert.deepEqual(p.s.pendingTitleSync,before)
+ await p.resolveTitleSync("restore")
+ assert.equal(p.s.options.syncByTitle,false)
+ assert.deepEqual(["A.md","B.md"].map(path=>p.mark(qs(path)[0])),[3,1])
+})
