@@ -178,6 +178,12 @@ test("empty and populated groups stay on the same panel with identical editing, 
   const panel=p.dock.children.at(-1)
   const rail=panel.querySelector(".sv-mode"),list=panel.querySelector(".sv-group-list")
   assert.equal(rail.attrs.role,"radiogroup")
+  assert.equal(panel.querySelector(".sv-kind").querySelector(".sv-label"),null)
+  const add=panel.querySelector(".sv-tail")
+  assert.equal(add.title,"新建背诵组")
+  for(const b of [...rail.children.slice(1),add]){
+    assert.equal(b.title,b.attrs["aria-label"]);assert.ok(b.querySelector(".sv-symbol"))
+  }
   assert.deepEqual(rail.children.slice(1).map(n=>n.attrs["aria-label"]),["背诵组","收藏题"])
   const row=(i,key)=>list.children[i].querySelector("."+key)
   assert.equal(list.children.length,2)

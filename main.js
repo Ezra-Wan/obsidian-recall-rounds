@@ -1262,7 +1262,7 @@ function studyRowMenu(row,Menu,items){
 
 // Two stable work modes. The thumb follows the pointer, while the rows
 // only change after release. A cancelled drag leaves the previous mode.
-function studyGroupHead(ui,{labels,icons,caption,createTitle,createText,create,filtered,change}){
+function studyGroupHead(ui,{labels,icons,caption,createTitle,create,filtered,change}){
  const head=ui.section(caption)
  head.replaceChildren()
  const rail=ui.el(head,"sv-mode")
@@ -1271,12 +1271,12 @@ function studyGroupHead(ui,{labels,icons,caption,createTitle,createText,create,f
  const thumb=ui.el(rail,"sv-mode-thumb",null,"span")
  thumb.setAttribute("aria-hidden","true")
  const buttons=labels.map((text,i)=>{
-  const button=ui.button(rail,"sv-action sv-mode-option",text,e=>{
+  const button=ui.button(rail,"sv-action sv-mode-option",null,e=>{
    if(suppress&&e.detail){suppress=false;return}
    select(i)
   },icons[i])
   button.setAttribute("role","radio")
-  button.setAttribute("aria-label",text)
+  button.setAttribute("aria-label",text);button.title=text
   button.onkeydown=e=>{
    if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return
    const dir=rail.ownerDocument.defaultView?.getComputedStyle?.(rail)?.direction==="rtl"?-1:1
@@ -1332,7 +1332,7 @@ function studyGroupHead(ui,{labels,icons,caption,createTitle,createText,create,f
  rail.onpointerup=e=>release(e,false)
  rail.onpointercancel=rail.onlostpointercapture=e=>release(e,true)
  paint()
- const add=ui.button(head,"sv-action sv-tail",createText,create,"plus")
+ const add=ui.button(head,"sv-action sv-tail",null,create,"plus")
  add.setAttribute("aria-label",createTitle);add.title=createTitle
  return add
 }
@@ -1855,10 +1855,10 @@ function recallLesson(language){
       ['点击左侧的圆形 R，打开 Learn','点击背诵组右侧的交叉箭头，随机抽背','先想一遍答案，再点展开答案','点击题目旁的第一个方格，记录第一遍'],
     hints:en?['The round R on the left','The crossing arrows','Recall it first','One check per review']:['左侧栏的圆形 R','组名旁的交叉箭头','先想一遍，再核对','每背一遍，勾一格'],
     panel({rect,text,icon,fg,muted}){
-      rect(22,43,182,26,'#323236',6);rect(24,45,89,22,'#244840',5);
-      icon(30,48,'M3 5c4-1 6 0 9 2 3-2 6-3 9-2v14c-3-1-6 0-9 2-3-2-6-3-9-2ZM12 7v14','#80d9bd',15);
-      text(51,60,en?'Review':'背诵组',13,'#80d9bd',600);text(158,60,en?'Favorites':'收藏题',13,muted,500,'middle');
-      text(324,60,en?'+ New group':'+ 新建组',13,muted,500,'end');
+      rect(22,43,74,28,'#343434',7);rect(24,45,35,24,'#2f5749',5);
+      icon(33,48,'M3 5c4-1 6 0 9 2 3-2 6-3 9-2v14c-3-1-6 0-9 2-3-2-6-3-9-2ZM12 7v14','#46d5a3',17,2.15);
+      icon(68,48,'M12 2l3.1 6.35 7 1-5.05 4.95 1.2 7L12 18l-6.25 3.3 1.2-7L1.9 9.35l7-1Z',muted,17,1.9);
+      icon(300,48,'M5 12h14M12 5v14',muted,18,1.9);
       text(22,97,en?'Space':'随手背',16,fg,600);
       text(235,97,'0 / 3',14,fg,500,'end');
       rect(22,108,213,6,'#4a4a4d',3);
@@ -4248,7 +4248,7 @@ module.exports=class Study extends Plugin{
   const caption=t("背诵组","Review groups"),favorite=t("收藏题","Favorites")
   studyGroupHead(ui,{
    labels:[caption,favorite],icons:["book-open","star"],caption,
-   createTitle:t("新建背诵组","New review group"),createText:t("新建组","New group"),create:()=>this.editGroup(),
+   createTitle:t("新建背诵组","New review group"),create:()=>this.editGroup(),
    filtered:this.favoritesOnly,change:next=>{this.favoritesOnly=next;draw(list.scrollTop)}
   })
   const list=ui.el(block,"sv-group-list")

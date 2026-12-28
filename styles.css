@@ -673,7 +673,6 @@ body .sv-panel button.sv-primary:enabled:hover{background:var(--interactive-acce
 .sv-panel .sv-mistakes :is(.sv-symbol,.sv-num),.sv-panel .sv-error-count .sv-num{color:var(--sv-warm)}
 .sv-panel .sv-mistakes .sv-num{font-size:1em;font-weight:600}
 body .sv-panel .sv-kind button.sv-action{font-size:.92em;color:var(--text-accent)}
-.sv-panel .sv-kind .sv-action.sv-tail{margin-inline-end:-5px}
 .sv-panel .sv-kind .sv-action svg{width:15px;height:15px}
 body .sv-panel button.sv-active{color:var(--text-accent);background:var(--background-modifier-hover)}
 body .sv-panel button:is(.sv-option,.sv-fold-group,.sv-bank-pick,.sv-source):enabled:hover,
@@ -722,9 +721,10 @@ body .sv-panel button.sv-source{display:flex;align-items:stretch;flex-direction:
 .sv-panel .sv-sections:not(.sv-detail) .sv-kind{gap:4px;height:var(--head);margin:0 0 var(--gap)}
 .sv-panel .sv-kind-name{color:color-mix(in srgb,var(--text-muted) 54%,var(--text-normal));font:600 1em/1.25 var(--font-interface);white-space:nowrap}
 body .sv-panel .sv-sections:not(.sv-detail) .sv-kind .sv-tail{
-  color:var(--text-normal);opacity:.86;font:500 max(12px,1em - 1px)/1.25 var(--font-interface);
-  padding:0 4px;margin-inline-end:-4px;flex:none;height:var(--head);white-space:nowrap
+  color:var(--text-muted);width:var(--main);height:var(--head);flex:none;padding:0;gap:0;border-radius:5px
 }
+body .sv-panel .sv-sections:not(.sv-detail) .sv-kind .sv-tail:hover{color:var(--text-normal)}
+body .sv-panel .sv-kind .sv-tail svg{width:18px;height:18px;stroke-width:1.9}
 .sv-panel .sv-kind .sv-muted{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Align both keys to the meter baseline, independent of text metrics. */
 .sv-panel .sv-data{display:grid;grid-template-columns:minmax(0,1fr) calc(var(--sub) + var(--main) + 1px);gap:var(--gutter);align-items:end}
@@ -804,7 +804,7 @@ body .sv-panel .sv-ops button.sv-mistakes{padding-inline-start:1px}
 @container study (max-width:225px){
  .sv-panel .sv-actions{flex-wrap:wrap}
  .sv-panel .sv-actions button{flex:1 0 100%}
- .sv-panel .sv-kind .sv-action .sv-symbol,.sv-panel .sv-mini{display:none}
+ .sv-panel .sv-mini{display:none}
 }
 .sv-panel .xr-rule-banner{width:100%;position:static;box-shadow:none;margin:0 0 12px;padding:10px;display:flex;flex-wrap:wrap;gap:8px}
 .sv-panel .xr-rule-actions{gap:5px}
@@ -969,7 +969,7 @@ body .sv-panel button.sv-tool.mod-cta{justify-content:center;margin-top:4px}
 /* Shared Learn group controls. Two independent modes with a sliding thumb. */
 .sv-panel .sv-sections:not(.sv-detail)>.sv-section{
   display:flex;flex-direction:column;box-sizing:border-box;
-  --head:29px;--gap:9px;--data:34px;--top:10px;--bottom:11px;
+  --head:28px;--gap:9px;--data:34px;--top:10px;--bottom:11px;
   min-height:calc(var(--top) + var(--head) + var(--gap) + var(--data) + var(--bottom));
   flex:0 1 auto;overflow:visible
 }
@@ -977,30 +977,32 @@ body .sv-panel button.sv-tool.mod-cta{justify-content:center;margin-top:4px}
 .sv-panel .sv-kind{flex:none}
 .sv-panel .sv-mode{
   --sv-slide:0;position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
-  width:min(12.5em,calc(100% - 5em));min-width:0;height:var(--head);
-  padding:2px;box-sizing:border-box;border-radius:8px;
-  background:color-mix(in srgb,var(--text-normal) 6%,transparent);user-select:none;touch-action:pan-y
+  --sv-strength:28%;--sv-track-tint:6%;width:74px;min-width:0;height:var(--head);
+  padding:2px;box-sizing:border-box;border-radius:7px;
+  background:color-mix(in srgb,var(--text-normal) var(--sv-track-tint),var(--sv-surface));user-select:none;touch-action:pan-y
 }
+.theme-dark .sv-panel .sv-mode{--sv-track-tint:8%}
 .sv-panel .sv-mode[data-side=second]{--sv-slide:1;--sv-alternate:var(--sv-warm)}
 .sv-panel .sv-recall .sv-mode[data-side=second]{--sv-alternate:var(--sv-mint)}
 .sv-panel .sv-mode-thumb{
-  pointer-events:none;position:absolute;inset:2px auto 2px 2px;width:calc(50% - 2px);z-index:-1;border-radius:6px;
-  background:color-mix(in srgb,var(--accent) 16%,var(--sv-surface));
+  pointer-events:none;position:absolute;inset:2px auto 2px 2px;width:calc(50% - 2px);z-index:-1;border-radius:5px;
+  background:color-mix(in srgb,var(--accent) var(--sv-strength),var(--sv-surface));
   box-shadow:0 1px 2px rgb(0 0 0/.12);
   transform:translateX(calc(100% * var(--sv-slide)));
   transition:transform 155ms ease-out,background-color 135ms ease-out
 }
 .sv-panel .sv-mode:dir(rtl) .sv-mode-thumb{left:auto;right:2px;transform:translateX(calc(-100% * var(--sv-slide)))}
-.sv-panel .sv-mode[data-side=second] .sv-mode-thumb{background:color-mix(in srgb,var(--sv-alternate) 16%,var(--sv-surface))}
+.sv-panel .sv-mode[data-side=second] .sv-mode-thumb{background:color-mix(in srgb,var(--sv-alternate) var(--sv-strength),var(--sv-surface))}
 .sv-panel .sv-mode.is-sliding .sv-mode-thumb{transition:none}
 body .sv-panel .sv-kind .sv-mode button.sv-mode-option{
   display:inline-flex;width:100%;min-width:0;height:100%;align-items:center;justify-content:center;
-  box-sizing:border-box;gap:4px;padding:0 3px;border:0;border-radius:6px;white-space:nowrap;
-  background:transparent;box-shadow:none;font:500 max(12px,1em - 1px)/1.2 var(--font-interface);
+  box-sizing:border-box;gap:0;padding:0;border:0;border-radius:5px;
+  background:transparent;box-shadow:none;
   color:var(--text-muted);touch-action:pan-y
 }
-body .sv-panel .sv-kind .sv-mode .sv-action svg{width:14px;height:14px}
-body .sv-panel .sv-kind .sv-mode button.sv-mode-option[aria-checked=true]{color:var(--accent);font-weight:600}
+body .sv-panel .sv-kind .sv-mode .sv-action svg{width:17px;height:17px;stroke-width:1.9}
+body .sv-panel .sv-kind .sv-mode button.sv-mode-option[aria-checked=true]{color:var(--accent)}
+body .sv-panel .sv-kind .sv-mode button.sv-mode-option[aria-checked=true] svg{stroke-width:2.15}
 body .sv-panel .sv-kind .sv-mode[data-side=second] button.sv-mode-option[aria-checked=true]{color:var(--sv-alternate)}
 body .sv-panel .sv-kind .sv-mode button.sv-mode-option[aria-checked=false]:hover{color:var(--text-normal)}
 body .sv-panel .sv-mode.is-sliding button.sv-mode-option{cursor:grabbing}
@@ -1033,7 +1035,6 @@ body .sv-panel .sv-group-row .sv-count{padding-inline:0}
 .sv-group-editor .xr-folder-children[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){.sv-panel .sv-mode-thumb{transition:none}}
 @container study (max-width:260px){
-  body .sv-panel .sv-kind .sv-mode .sv-mode-option .sv-symbol{display:none}
   .sv-panel .sv-group-row .sv-bank-line{gap:3px}
   .sv-panel .sv-group-row .sv-data{gap:4px}
   .sv-panel .sv-group-row .sv-summary .sv-count{font-size:12px}
@@ -1060,6 +1061,14 @@ body .sv-panel .sv-group-row .sv-count{padding-inline:0}
 @container sv-main (width < 580px) and (max-height:245px){
   .sv-panel .sv-sections:not(.sv-detail)>.sv-section{--top:5px;--bottom:5px;--gap:5px;--data:30px;--main:25px}
   .sv-panel .sv-group-list .sv-group-row+.sv-group-row{padding-block-start:6px}
+}
+/* At two groups per section, fit both lists in a half-height sidebar without
+   shrinking icons or removing controls. Leave larger lists scrollable. */
+@container sv-main (width < 580px) and (max-height:215px){
+  .sv-panel .sv-sections:not(.sv-detail):has(>.sv-section+.sv-section)>.sv-section:has(.sv-group-row:nth-child(2):last-child){
+    --top:3px;--bottom:3px;--gap:4px;--data:28px;--main:25px
+  }
+  .sv-panel .sv-sections:not(.sv-detail):has(>.sv-section+.sv-section) .sv-group-row:nth-child(2):last-child{padding-block-start:4px}
 }
 @container sv-main (width < 580px) and (max-height:140px){
   .sv-panel .sv-sections:not(.sv-detail)>.sv-section{--top:3px;--bottom:4px;--gap:3px;--head:24px;--data:28px;--main:24px}

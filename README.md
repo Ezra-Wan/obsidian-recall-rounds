@@ -44,11 +44,11 @@ In **Reading view** or **Live Preview**, fold the first heading with the arrow n
 
 **Want to read without the review controls?** Click the round R icon on the left to hide or restore the window and the checkboxes. You can also run **Toggle study panel**. Learn opens in the lower half of the left sidebar. Use the move button or drag the tab to reposition it. Random review opens notes in the main document area. If the companion quiz plugin is installed, both plugins share the window and settings tab. Each keeps its own history.
 
-**Choose what to study.** Open a group in Learn. Check a folder to select the notes currently in it, then clear individual boxes to narrow the selection. A group can span folders. Add new notes, imports and copies manually. Existing memberships survive the update.
+**Choose what to study.** Use the plus beside the review switch in Learn to create a group, or the pencil to edit one. Check a folder to select the notes currently in it, then clear individual boxes to narrow the selection. A group can span folders. Add new notes, imports and copies manually. Existing memberships survive the update.
 
 Search **Learn** in the command palette. The panel is called **Recall** or **Quiz & Recall** when [Quiz Rounds](https://github.com/Ezra-Wan/obsidian-quiz-rounds) is enabled. Every group has its own row. Use the pencil to edit it, or right-click the row to rename, edit or delete the group. Hover over the bar to see the progress for each pass. Progress stays in `xigai-mirror`.
 
-Click the star beside a question to add or remove a favorite. Switch to **Favorites** in Learn to see the count for each group. The green bars stay full. Shuffle now draws from that group’s favorites, including questions with three checks.
+Click the star beside a question to add or remove a favorite. Select the star on the review switch in Learn to see the count for each group. The green bars stay full. Shuffle now draws from that group’s favorites, including questions with three checks.
 
 ### Mixing review prompts and multiple-choice questions
 
