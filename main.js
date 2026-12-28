@@ -1337,16 +1337,115 @@ function studyGroupHead(ui,{labels,icons,caption,createTitle,create,filtered,cha
  return add
 }
 
+// Both editors apply the same naming rules within a single plugin.
+function studyNameProblem(name,deck,groups,reserved,t){
+ if(!name)return t("请填写组名","Enter a group name.")
+ if(reserved?.includes(name))return t("这个名称已保留，请换一个名字。","Choose another name.")
+ const key=name.toLocaleLowerCase()
+ if(groups.some(g=>g.id!==deck?.id&&g.name.trim().toLocaleLowerCase()===key))
+  return t("已有同名组，请换一个名字。","This name is already in use.")
+ return ""
+}
+
+// Reindexing a note can refresh the entire list while an IME is open.
+// Keep the live input in place and coalesce refreshes until editing ends.
+function studyDeferRefresh(container,redraw){
+ const field=container?.querySelector(".sv-rename-input")
+ if(field){field.svRedraw=redraw;return true}
+ // A blur can save the name between pointerdown and click. Replacing the
+ // pressed control in that gap drops the click (including a dragged switch).
+ const pressed=container?.querySelector("button:active")
+ if(!pressed)return false
+ if(!pressed.svRedraw){
+  const win=pressed.ownerDocument.defaultView
+  const events=["pointerup","pointercancel","keyup","blur"]
+  const release=e=>{
+   if(e.type==="blur"&&e.target!==win)return
+   for(const type of events)win.removeEventListener(type,release,true)
+   win.setTimeout(()=>{const run=pressed.svRedraw;delete pressed.svRedraw;run()},0)
+  }
+  for(const type of events)win.addEventListener(type,release,true)
+ }
+ pressed.svRedraw=redraw
+ return true
+}
+
+function studyGroupName(row,track,options){
+ const {group,groups,rename,reserved,details,t=zh=>zh}=options
+ const button=row.querySelector(".sv-bank-pick"),label=button.querySelector(".sv-label")
+ const count=row.querySelector(".sv-count")
+ const action=t("重命名","Rename")
+ function show(name){
+  label.textContent=name
+  button.title=name+" · "+t("双击重命名","Double-click to rename")
+  button.setAttribute("aria-label",action+" · "+name)
+  row.setAttribute("aria-label",name)
+  if(!options.solid)track.setAttribute("aria-label",name)
+  count.setAttribute("aria-label",name+" · "+(options.quantity!=null?details.label+" · "+options.quantity:count.title))
+ }
+ show(group.name)
+ button.ondblclick=e=>{e.preventDefault();e.stopPropagation();begin()}
+ function begin(){
+  if(button.hidden||row.isConnected===false)return
+  const original=group.name
+  const field=button.ownerDocument.createElement("input")
+  field.className="sv-rename-input"
+  button.parentElement.insertBefore(field,button)
+  field.type="text";field.autocomplete="off";field.spellcheck=false
+  field.value=original;field.maxLength=Math.max(80,original.length)
+  field.setAttribute("aria-label",action+" · "+original)
+  button.hidden=true
+  let composing=false,finished=false
+  function finish(save,blur=false){
+   if(finished)return
+   const name=field.value.trim()
+   if(save&&name!==original&&row.isConnected!==false){
+    const current=groups()
+    const deck=current.find(g=>g.id===group.id)
+    const error=!deck||deck.name!==original?t("组已变更，请重试","Group changed. Try again."):
+     studyNameProblem(name,deck,current,reserved,t)||rename(deck,name)
+    if(error&&!blur){
+     field.setAttribute("aria-invalid","true")
+     field.title=error;field.setCustomValidity?.(error);field.reportValidity?.()
+     return
+    }
+    if(!error)show(name)
+   }
+   // Restore the same row before the next click, especially on the pencil.
+   finished=true;field.onblur=null
+   field.remove();button.hidden=false
+   if(!blur)button.focus({preventScroll:true})
+   if(field.svRedraw)queueMicrotask(field.svRedraw)
+  }
+  field.oninput=()=>{
+   field.removeAttribute?.("aria-invalid");field.title="";field.setCustomValidity?.("")
+  }
+  field.oncompositionstart=()=>{composing=true}
+  field.oncompositionend=()=>{composing=false}
+  field.onkeydown=e=>{
+   if(e.key==="ContextMenu"||e.shiftKey&&e.key==="F10"){e.stopPropagation();return}
+   if(e.key!=="Enter"&&e.key!=="Escape")return
+   e.stopPropagation()
+   if(composing||e.isComposing||e.keyCode===229||e.repeat)return
+   e.preventDefault();finish(e.key==="Enter")
+  }
+  field.oncontextmenu=e=>e.stopPropagation()
+  field.onblur=()=>finish(!composing,true)
+  field.focus({preventScroll:true});field.select()
+ }
+ return begin
+}
+
 function studyGroupRow(list,options){
- const {Menu,setIcon,group,review,done,total,edit,editTitle,context,details,go,goTitle,enabled,metric}=options
+ const {Menu,setIcon,group,review,done,total,edit,editTitle,editIcon,remove,details,go,goTitle,enabled,metric,t=zh=>zh}=options
  const row=studyTools(list,setIcon).el(list,"sv-group-row")
  row.setAttribute("data-group-id",group.id)
- row.setAttribute("aria-label",group.name)
  row.setAttribute("role","group")
  const ui=studyTools(row,setIcon)
- const track=ui.progress(group.name,done,total,edit,editTitle+" · "+group.name,review,
-  {...details,group:true})
- studyRowMenu(row,Menu,context)
+ // Pointer users double-click. Native keyboard and assistive activation has no click count.
+ const track=ui.progress(group.name,done,total,e=>{
+  if(e.detail===0&&e.isTrusted)beginRename()
+ },group.name,review,{...details,group:true})
  const actions=ui.operations(track)
  ui.symbol(actions,"list-edit",editTitle,edit,"sv-manage")
  const launch=ui.symbol(actions,review?"shuffle":"play",goTitle,go,review?"sv-go":"sv-go sv-primary")
@@ -1362,7 +1461,6 @@ function studyGroupRow(list,options){
  if(count){
   if(options.quantity!=null)count.textContent=String(options.quantity)
   count.title=options.quantity!=null?"":description+(details?.label?" · "+details.label:"")
-  count.setAttribute("aria-label",group.name+" · "+(options.quantity!=null?details.label+" · "+options.quantity:count.title))
  }
  if(options.solid){
   // The number carries the result. The bar keeps the same geometry but
@@ -1372,6 +1470,12 @@ function studyGroupRow(list,options){
   track.classList.add("sv-solid")
   track.querySelector(".sv-fill").style.width="100%"
  }
+ const beginRename=studyGroupName(row,track,options)
+ studyRowMenu(row,Menu,[
+  [t("重命名","Rename"),"pencil",beginRename],
+  [t("编辑组","Edit group"),editIcon||"rounds-group-edit",edit],
+  [t("删除组","Delete group"),"trash-2",remove,true]
+ ])
  return {row,track,ui,actions}
 }
 
@@ -1415,10 +1519,7 @@ function studyGroupEditor(dialog,model){
  keyboardButton(actions,"xr-cancel",t("取消","Cancel"),()=>dialog.close())
  const commit=()=>{
   const name=field.value.trim()||(deck?"":automatic)
-  let msg=""
-  if(!name)msg=t("请填写组名","Enter a group name.")
-  else if(model.reserved?.includes(name))msg=t("这个名称已保留，请换一个名字。","Choose another name.")
-  else if(groups.some(g=>g.id!==deck?.id&&g.name.trim().toLocaleLowerCase()===name.toLocaleLowerCase()))msg=t("已有同名组，请换一个名字。","This name is already in use.")
+  const msg=studyNameProblem(name,deck,groups,model.reserved,t)
   if(msg){error.textContent=msg;error.hidden=false;field.focus();return}
   const result=commitGroup(name,selected)
   if(result){error.textContent=result;error.hidden=false;return}
@@ -1698,7 +1799,7 @@ class GroupDialog extends (Modal||class{}){
    counts:new Map(notes.map(c=>[c.path,p.availableCount(c)])),
    missingIn:id=>p.missingIn(id),
    recover:(lost,done)=>this.recover(lost,path=>done(path,path?p.availableCount(p.idx.get(path)):0)),
-   addDeletion:this.mode==="notes"||this.mode==="rename"?null:(...args)=>this.addDeletion(...args),
+   addDeletion:this.mode==="notes"?null:(...args)=>this.addDeletion(...args),
    commitGroup:(name,checked)=>{p.commitGroup(deck,name,notes,checked)}
   })
  }
@@ -4235,7 +4336,7 @@ module.exports=class Study extends Plugin{
  renderDock(){
   if(!this.dock||this.dead||!this.studyVisible)return
   const key=JSON.stringify([this.version,this.guideLang,!!this.error,this.s.decks.map(g=>[g.id,g.name])])
-  if(this.dockKey===key)return
+  if(this.dockKey===key||studyDeferRefresh(this.dock,()=>this.renderDock()))return
   this.dockKey=key
   const t=localText(this),container=this.dock
   this.showSyncBanner()
@@ -4266,13 +4367,15 @@ module.exports=class Study extends Plugin{
      this.chosenDeck=deck.id;setGuidePref(this,"selected-deck",deck.id)
      this.studyArea?.inspect?.("recall")
     }
-    const context=[
-     [t("重命名","Rename"),"pencil",()=>this.showGroup("rename",deck)],
-     [t("编辑组","Edit group"),this.studyArea?.groupEditIcon||"rounds-group-edit",edit],
-     [t("删除组","Delete group"),"trash-2",()=>this.showGroup("delete",deck),true]
-    ]
     const {row,track}=studyGroupRow(list,{
-     Menu,setIcon,group:deck,review:true,done:this.favoritesOnly?stars:d,total:n,edit,context,
+     Menu,setIcon,group:deck,review:true,done:this.favoritesOnly?stars:d,total:n,edit,t,
+     editIcon:this.studyArea?.groupEditIcon,remove:()=>this.showGroup("delete",deck),
+     groups:()=>this.s.decks,rename:(current,name)=>{
+      if(this.dead)return t("背诵组暂时无法保存。","Unable to save the review group.")
+      // A title change must not reindex files or resynchronize checkmarks.
+      current.name=deck.name=name;this.version++
+      this.refreshCommands();this.persist()
+     },
      editTitle:t("编辑背诵组","Edit review group"),
      details:{label:this.favoritesOnly?t("查看收藏分布","View favorites by note"):t("查看各遍进度","Review progress"),open:inspect},
      enabled:this.favoritesOnly?stars>0:n>0,quantity:this.favoritesOnly?stars:null,solid:this.favoritesOnly,

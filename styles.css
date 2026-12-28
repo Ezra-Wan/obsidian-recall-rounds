@@ -1025,7 +1025,15 @@ body .sv-panel .sv-group-row .sv-ops .sv-icon.sv-go:disabled{
 }
 body .sv-panel .sv-group-row .sv-ops button:disabled{cursor:default}
 body .sv-panel .sv-group-row .sv-ops button:disabled:active{transform:none}
-body .sv-panel .sv-group-row .sv-bank-pick{margin-inline-start:0;padding-inline-start:0}
+body .sv-panel .sv-group-row .sv-bank-pick{margin-inline-start:0;padding-inline-start:0;cursor:default;user-select:none}
+body .sv-panel .sv-group-row button.sv-bank-pick:enabled:hover{background:none}
+body .sv-panel .sv-group-row .sv-bank-pick[hidden]{display:none!important}
+body .sv-panel .sv-group-row .sv-bank-line input.sv-rename-input{
+  flex:1 1 0;min-width:0;width:0;min-height:0;height:100%;box-sizing:border-box;
+  font:600 1em/1.2 var(--font-interface);color:var(--text-normal);padding:0 3px;margin:0;
+  border:0;border-radius:3px;background:var(--background-primary);box-shadow:inset 0 0 0 1px var(--accent);outline:none
+}
+body .sv-panel .sv-group-row .sv-bank-line input.sv-rename-input[aria-invalid=true]{box-shadow:inset 0 0 0 1px var(--color-red,#e0525b)}
 body .sv-panel :is(.sv-group-row,.sv-mode) button:focus-visible{outline:2px solid var(--interactive-accent);outline-offset:-2px}
 body .sv-panel .sv-group-row .sv-count{padding-inline:0}
 .sv-group-editor .xr-note-title{overflow-wrap:anywhere}

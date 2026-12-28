@@ -23,8 +23,9 @@ function fixture(stored,peer,lang="zh",PluginClass=mod.exports,writeText){
     ownerDocument:doc,children:[],attrs:{},classList:{add(){},toggle(){}},style:{setProperty(){}},
     setAttribute(key,value){this.attrs[key]=String(value)},
     querySelector(selector){for(const child of this.children){if(child.className?.split(" ").includes(selector.slice(1)))return child;const hit=child.querySelector(selector);if(hit)return hit}return null},querySelectorAll(){return []},
-    replaceChildren(){this.children=[]},focus(){},getAttribute(key){return this.attrs[key]},removeAttribute(key){delete this.attrs[key]},
+    replaceChildren(){this.children=[]},focus(){},select(){this.selected=true},getAttribute(key){return this.attrs[key]},removeAttribute(key){delete this.attrs[key]},
     appendChild(child){this.children.push(child);child.parentElement=this;return child},remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(n=>n!==this)},
+    insertBefore(child,before){this.children.splice(this.children.indexOf(before),0,child);child.parentElement=this},
     click(){this.onclick({stopPropagation(){},preventDefault(){}})}
   })}
   Object.assign(p,{
@@ -376,4 +377,35 @@ test("the shared ribbon passes through system shortcuts and input methods",()=>{
   button.onkeydown({key:" ",preventDefault(){},stopPropagation(){}})
   assert.deepEqual(writes,[["study-view:visible:v1",true]])
   p.onunload()
+})
+
+test("inline rename respects IME, updates commands and persists only the group name",async()=>{
+ const {p,commands}=fixture(true)
+ const log=[]
+ Object.assign(p,{dock:p.document.createElement(),version:1,groupCommands:new Map(),queue:Promise.resolve(),
+  saveData:async state=>log.push(state),removeCommand:id=>commands.delete(id)})
+ const deck={id:1,name:"原名"}
+ Object.assign(p.s,{decks:[deck,{id:2,name:"其他"}],favorites:{a:true},skip:{},sections:{},groups:{"甲.md":1}})
+ p.items=[{path:"甲.md",def:1,members:[1],qs:[{key:"a"}]}]
+ p.refreshCommands();p.renderDock()
+ const state=structuredClone(p.s),pick=()=>p.dock.querySelector(".sv-bank-pick")
+ const input=()=>p.dock.querySelector(".sv-rename-input")
+ const event=key=>({key,stopPropagation(){},preventDefault(){}})
+ pick().click();assert.ok(!input()&&!p.dialog)
+ pick().ondblclick(event());assert.equal(input().selected,true)
+ input().value="其他";input().onkeydown(event("Enter"));assert.equal(input().attrs["aria-invalid"],"true")
+ input().onkeydown(event("Escape"));assert.equal(log.length,0);assert.equal(deck.name,"原名")
+ pick().onclick({...event("Enter"),detail:0,isTrusted:true});input().value="新名称";input().oncompositionstart()
+ input().onkeydown(event("Enter"));assert.equal(deck.name,"原名")
+ input().oncompositionend();const first=input()
+ p.version++;p.renderDock();assert.equal(input(),first)
+ input().onkeydown(event("Enter"));await p.queue
+ state.decks[0].name="新名称"
+ assert.deepEqual(log,[state]);assert.deepEqual(p.s,state)
+ assert.ok(!input()&&!p.dialog)
+ assert.match(commands.get("toggle-group-1").name,/新名称/)
+ assert.equal(pick().querySelector(".sv-label").textContent,"新名称")
+ pick().ondblclick(event());input().value="  失焦保存  ";input().onblur();await p.queue
+ assert.equal(log.at(-1).decks[0].name,"失焦保存")
+ assert.equal(log.length,2)
 })
