@@ -317,10 +317,10 @@ test("rewriting answer prose keeps checks, adding a question does not copy check
     assert.deepEqual(p.s.marks,history)
     return qs(file.path)
   }
-  const [shorter]=await update("## 章节\n### 原题\n改成方便记的短句")
-  assert.equal(p.mark(shorter),2)
+  const [corrected]=await update("## 章节\n### 原题\n订正一个笔误\n#### 要点\n##### 举例\n正文")
+  assert.equal(p.mark(corrected),2)
   assert.ok(!p.valid(original))
-  const [added,prior]=await update("## 章节\n### 新增题\n新答案\n### 原题\n改成方便记的短句")
+  const [added,prior]=await update("## 章节\n### 新增题\n新答案\n### 原题\n订正一个笔误\n#### 要点\n##### 举例\n正文")
   assert.equal(p.mark(added),0)
   assert.equal(p.mark(prior),2)
   assert.equal(p.stats(p.items).d,1)

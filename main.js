@@ -3076,8 +3076,8 @@ function studySurface(plugin,api,primary){
         'Keep inline dashes and A. --- literal. For code or a literal line of ---, *** or ___, place an unlabelled fenced block below its question, choice or explanation. Use a fence longer than any matching run inside.'));
     if(recall?.marker){
       const marker=JSON.stringify(recall.marker);
-      rows.push(text(`背诵题放在选择题区域外。每题另起一行，以 ${marker} 开头接题目（引号内是格式数据，不含引号）。空一行，下面写原答案。其他文字不用这个开头。`,
-        `Place long answers outside quiz blocks. Start each question on its own line with the literal ${marker} (data, without quotes), then the question. Leave a blank line and put the original answer below it. Reserve that marker for questions.`));
+      rows.push(text(`背诵题放在选择题区域外。每题另起一行，以 ${marker} 开头接题目（引号内是格式数据，不含引号）。空一行，下面写原答案，保留要点和层次。其他文字不用这个开头。`,
+        `Place long answers outside quiz blocks. Start each question on its own line with the literal ${marker} (data, without quotes), then the question. Leave a blank line, then copy the original answer, preserving all points and subpoints. Reserve that marker for questions.`));
     }else if(recall)rows.push(text('当前没有启用背诵识别规则。背诵题暂列待确认，提醒我先设置题目识别。','No recall rules are active. Set long answers aside and ask me to enable a matching rule.'));
     rows.push(text('交付可直接保存的 .md 文件，整篇不套代码块。缺答案、答案冲突、图文不清和不支持的题留在题库外，单列原文、题号或页码和原因。另核对「原题总数 = 各类入库数之和 + 待确认数」。不确定就标明。',
       'Keep items with missing or conflicting answers, unclear material, or unsupported formats out of the bank. List the originals separately with source numbers or pages and reasons. Deliver a .md file without an outer code fence. Separately reconcile the source count with output counts by type plus unresolved items. Flag uncertain counts.'));
