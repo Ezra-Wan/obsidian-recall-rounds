@@ -164,6 +164,37 @@ test("Learn opens a hidden review panel once and never toggles a visible one off
     assert.deepEqual(changes,[true])
   }
 })
+test("minimal group menu handles touch, scroll, native context menus and detached rows",()=>{
+  let timer,opened=0,minimal=true,click
+  const source=readFileSync(require.resolve("../main.js"),"utf8")
+  const attach=compileFunction(source+"\nreturn studyRowMenu",["module","require","setTimeout","clearTimeout"])(
+    {},()=>({Plugin:class {}}),fn=>timer=fn,()=>timer=null)
+  const row={isConnected:true,closest:()=>minimal,addEventListener(name,fn){if(name==="click")click=fn}}
+  const down={pointerId:3,pointerType:"touch",button:0,isPrimary:true,clientX:20,clientY:40,
+    target:{closest:()=>false},preventDefault(){},stopPropagation(){}}
+  class Menu{addItem(){} showAtMouseEvent(){opened++}}
+  attach(row,Menu,[["Edit group","pencil",()=>{}]])
+  row.onpointerdown(down);row.onpointermove({...down,clientY:60})
+  assert.equal(timer,null)
+  row.onpointerdown(down);row.onpointerup()
+  assert.equal(timer,null)
+  row.onpointerdown({...down,target:{closest:()=>true}})
+  assert.equal(timer,null)
+  row.onpointerdown(down);row.oncontextmenu(down)
+  assert.equal(timer,null);assert.equal(opened,1)
+  row.onpointerdown(down);timer();row.onpointerup();row.oncontextmenu(down)
+  assert.equal(opened,2)
+  let prevented=false
+  click({detail:1,preventDefault(){prevented=true},stopImmediatePropagation(){}})
+  assert.equal(prevented,true)
+  row.onpointerdown(down);row.isConnected=false;timer()
+  assert.equal(opened,2)
+  row.isConnected=true;minimal=false;timer=null;row.onpointerdown(down)
+  assert.equal(timer,null)
+  row.oncontextmenu(down)
+  assert.equal(opened,3)
+})
+
 test("empty and populated groups stay on the same panel with identical editing, modes and keyboard actions",()=>{
   const {p}=fixture(true)
   const deck={id:2,name:"习概"},empty={id:3,name:"空组"}

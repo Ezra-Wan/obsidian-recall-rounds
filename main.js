@@ -1256,7 +1256,36 @@ function studyRowMenu(row,Menu,items){
    menu.showAtPosition({x:rect.left+12,y:rect.bottom},row.ownerDocument)
   }else menu.showAtMouseEvent(e)
  }
- row.oncontextmenu=e=>show(e)
+ // In minimal mode the edit button is tucked into this menu. Some touch
+ // hosts omit contextmenu, others send it before or after the long press.
+ let hold=null,opened=false
+ function cancelHold(){
+  if(hold)clearTimeout(hold.timer)
+  hold=null
+ }
+ row.onpointerdown=e=>{
+  cancelHold();opened=false
+  if((e.pointerType!=="touch"&&e.pointerType!=="pen")||!e.isPrimary||e.button!==0||
+     !row.closest?.('.sv-panel[data-minimal="true"]')||e.target.closest("button:not(.sv-bank-pick),input"))return
+  hold={id:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
+   hold=null
+   if(!row.isConnected||!row.closest('.sv-panel[data-minimal="true"]'))return
+   opened=true
+   show(e)
+  },480)}
+ }
+ row.onpointermove=e=>{
+  if(hold&&e.pointerId===hold.id&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>9)cancelHold()
+ }
+ row.onpointerup=row.onpointercancel=row.onlostpointercapture=cancelHold
+ row.oncontextmenu=e=>{
+  cancelHold()
+  if(opened){e.preventDefault();e.stopPropagation();return}
+  show(e)
+ }
+ row.addEventListener?.("click",e=>{
+  if(opened&&e.detail){e.preventDefault();e.stopImmediatePropagation();opened=false}
+ },true)
  row.onkeydown=e=>{if(e.key==="ContextMenu"||(e.shiftKey&&e.key==="F10"))show(e,true)}
 }
 
@@ -4711,7 +4740,12 @@ function studySurface(plugin,api,primary){
     if(!group?.activeLeaf&&Number.isInteger(group?.currentTab)&&group.children?.[group.currentTab]!==leaf)return false;
     return !leaf.view?.containerEl?.ownerDocument?.defaultView?.closed;
   }
-  const changedSize=()=>{if(view?.contentEl)view.contentEl.style.setProperty('--sv-size',fontSize+'px')};
+  function applyPanelLook(){
+    const root=view?.contentEl;
+    if(!root)return;
+    root.style.setProperty('--sv-size',fontSize+'px');
+    root.setAttribute('data-minimal',String(minimal));
+  }
   let dead=false,ready=false,view=null,tab,operation=Promise.resolve(),closeTimer;
   let alternative=null,watch,requested=false;
   const leaves=()=>w?.getLeavesOfType?.(type)||[];
@@ -5290,6 +5324,7 @@ function studySurface(plugin,api,primary){
     };
   }
   const appearance=pref('look')||{};
+  let minimal=appearance.minimal===true;
   let size=[16,19,22].includes(appearance.size)?appearance.size:19;
   let fontSize=[13,14,15,16].includes(appearance.fontSize)?appearance.fontSize:14;
   let color=/^#[0-9a-f]{6}$/i.test(appearance.color)?appearance.color:null;
@@ -5341,6 +5376,14 @@ function studySurface(plugin,api,primary){
       elem(line,'span','sv-pref-name',label);
       return elem(line,'div','sv-pref-control');
     };
+    const minimalLabel=t('极简模式','Minimal mode');
+    const minimalRow=elem(box,'label','sv-pref-line sv-pref-switch');
+    elem(minimalRow,'span','sv-pref-name',minimalLabel);
+    const minimalSwitch=elem(elem(minimalRow,'span','sv-pref-control'),'input','sv-minimal-switch');
+    minimalSwitch.type='checkbox';
+    minimalSwitch.setAttribute('role','switch');
+    minimalSwitch.setAttribute('aria-label',minimalLabel);
+    minimalSwitch.onchange=()=>{minimal=minimalSwitch.checked;apply(true)};
     const iconLabel=t('按钮大小','Button size');
     const sizes=preferenceChoices(row(iconLabel),iconLabel,
       [[16,t('小','S')],[19,t('中','M')],[22,t('大','L')]],size,n=>{size=n;apply(true)});
@@ -5356,6 +5399,7 @@ function studySurface(plugin,api,primary){
     const fonts=preferenceChoices(row(fontLabel),fontLabel,
       [13,14,15,16].map(n=>[n,n+' px']),fontSize,n=>{fontSize=n;apply(true)});
     const apply=save=>{
+      minimalSwitch.checked=minimal;
       sizes(size);fonts(fontSize);
       decorate(preview);
       const rgb=preview.ownerDocument.defaultView?.getComputedStyle?.(preview)?.backgroundColor?.match(/\d+/g);
@@ -5363,11 +5407,11 @@ function studySurface(plugin,api,primary){
       input.value=color||theme;
       colorName.textContent=color?color.toUpperCase():t('跟随主题','Theme color');
       useTheme.hidden=!color;
-      launcher();changedSize();
-      if(save)pref('look',{size,color,fontSize});
+      launcher();applyPanelLook();
+      if(save)pref('look',minimal?{size,color,fontSize,minimal}:{size,color,fontSize});
     };
     const reset=button(head,'sv-text-button sv-pref-reset',t('恢复默认','Reset'),()=>{
-      color=null;size=19;fontSize=14;apply(true);
+      minimal=false;color=null;size=19;fontSize=14;apply(true);
     });
     reset.setAttribute('aria-label',name+' · '+reset.textContent);
     input.oninput=()=>{color=input.value;apply(false)};
@@ -5391,7 +5435,7 @@ function studySurface(plugin,api,primary){
         const brand=this.brand=elem(head,'span','sv-brand');
         brand.setAttribute('aria-hidden','true');
         setIcon?.(brand,launcherIcon);
-        changedSize();
+        applyPanelLook();
         this.backButton=button(head,'sv-icon sv-back',t('返回','Back'),()=>this.route?.back?.(),'arrow-left');
         this.backButton.hidden=true;
         this.heading=elem(head,'strong','sv-title',panelName());
@@ -5405,6 +5449,12 @@ function studySurface(plugin,api,primary){
           if(primary.visible())primary.toggle();
         },'chevron-down');
         this.body=elem(root,'div','sv-sections');
+        // A touchscreen laptop can also report a mouse. Follow the pointer
+        // in use so a touch never depends on a hover-only add button.
+        this.body.onpointerover=e=>{
+          const touch=e.pointerType==='touch'||e.pointerType==='pen';
+          if(this.body.hasAttribute('data-touch')!==touch)this.body.toggleAttribute('data-touch',touch);
+        };
         this.reconcile();
         // Docking opens a new view before the old one closes. Move the form
         // itself so drafts, file choices and the back action stay together.
