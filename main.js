@@ -1117,6 +1117,12 @@ class GroupDialog extends (Modal||class{}){
   super(plugin.app);this.p=plugin;this.mode=mode;this.group=group;this.seed=seed
  }
  onOpen(){
+  // A group editor opened from a small Learn popout needs the full workspace.
+  const doc=this.p.app.workspace?.containerEl?.ownerDocument
+  if(this.containerEl&&doc?.body&&this.containerEl.ownerDocument!==doc){
+   doc.body.appendChild(this.containerEl)
+   doc.defaultView?.focus?.()
+  }
   this.modalEl.lang=this.p.guideLang
   this.modalEl.classList.add("xr-modal")
   this.contentEl.classList.add("xr-dialog")
@@ -1270,7 +1276,8 @@ class GroupDialog extends (Modal||class{}){
   field.classList.add("xr-group-name");field.value=deck?.name||""
   const error=el(root,"xr-validation");error.setAttribute("role","alert");error.hidden=true
   const selected=new Set(deck?notes.filter(c=>c.members.includes(deck.id)).map(c=>c.path):this.seed?[this.seed.path]:[])
-  const stats=new Map(notes.map(c=>[c.path,p.stats([c])]))
+  // The picker previews eligible questions before a note has any memberships.
+  const counts=new Map(notes.map(c=>[c.path,p.availableCount(c)]))
   const head=el(root,"xr-tools")
   const filter=getField(head,t("搜索章节","Search notes"),t("搜索章节或文件夹","Search notes or folders"));filter.type="search"
   const only=keyboardButton(head,"xr-filter",t("已选","Selected"),()=>{chosen=!chosen;draw()})
@@ -1298,7 +1305,7 @@ class GroupDialog extends (Modal||class{}){
   keyboardButton(actions,"mod-cta xr-save",deck?t("保存","Save"):t("创建","Create"),commit)
   let visible=[],chosen=false
   const update=()=>{
-   const n=[...selected].reduce((sum,path)=>sum+(stats.get(path)?.n||0),0)
+   const n=[...selected].reduce((sum,path)=>sum+(counts.get(path)||0),0)
    tally.textContent=t("已选 "+selected.size+" 章 · "+n+" 题",selected.size+" selected · "+n+(n===1?" question":" questions"))
    only.setAttribute("aria-pressed",String(chosen))
    updateBoxes()
@@ -1348,8 +1355,8 @@ class GroupDialog extends (Modal||class{}){
     const box=el(label,"",null,"input");box.type="checkbox";box.dataset.note=c.path
     box.setAttribute("aria-label",c.path);boxes.push([box,c])
     el(el(label,"xr-note-text",null,"span"),"xr-note-title",labelOf(c.path),"span")
-    const ns=stats.get(c.path)
-    el(label,"xr-note-stat",ns.n+t(" 题",ns.n===1?" question":" questions"),"span")
+    const count=counts.get(c.path)
+    el(label,"xr-note-stat",count+t(" 题",count===1?" question":" questions"),"span")
     box.onchange=()=>{chooseNotes([c],selected,box.checked);refresh()}
    }
   }
@@ -1365,7 +1372,7 @@ class GroupDialog extends (Modal||class{}){
       if(path){
        selected.add(path)
        const note=p.idx.get(path)
-       stats.set(path,p.stats([note]))
+       counts.set(path,p.availableCount(note))
       }
       draw()
      })
@@ -3268,6 +3275,9 @@ module.exports=class Study extends Plugin{
    this.paint()
   })
  }
+ availableCount(note){
+  return !note||note.blocked?0:note.qs.filter(q=>!this.skipped(q)).length
+ }
  stats(cs){
   const qs=cs.filter(c=>c.members?.length&&!c.blocked).flatMap(c=>c.qs).filter(q=>!this.skipped(q))
   const rounds=[1,2,3].map(i=>qs.filter(q=>this.mark(q)>=i).length)
@@ -3412,9 +3422,20 @@ module.exports=class Study extends Plugin{
    }
    // Don't take over a different tab the user switched to during the read.
    if(active!==w.getMostRecentLeaf()||active?.view.file!==origin)return
-   const matches=l=>l.view.file===file||(l.isDeferred&&l.getViewState().state?.file===file.path)
-   const open=origin===file&&active.view.getViewType()==="markdown"?active:w.getLeavesOfType("markdown").find(matches)
-   const leaf=open||(active?.view?.getViewType?.()==="study-view-area-v2"?w.getLeaf("tab"):w.getLeaf(false))
+   // Review belongs in the central document area, even if Learn or a copy
+   // of the note is currently focused in a separate window.
+   const inMain=l=>l&&(!w.rootSplit||l.getRoot?.()===w.rootSplit)
+   const matches=l=>inMain(l)&&(l.view.file===file||(l.isDeferred&&l.getViewState().state?.file===file.path))
+   const open=origin===file&&inMain(active)&&active.view.getViewType()==="markdown"?active:w.getLeavesOfType("markdown").find(matches)
+   let leaf=open
+   if(!leaf){
+    const recent=w.getMostRecentLeaf(w.rootSplit)
+    const target=inMain(recent)?recent:w.getLeavesOfType("markdown").find(inMain)
+    if(target&&["empty","markdown"].includes(target.view?.getViewType?.())&&!target.getViewState?.()?.pinned)leaf=target
+    else if(target?.parent&&w.createLeafInTabGroup)leaf=w.createLeafInTabGroup(target.parent)
+    else leaf=w.getLeaf("tab")
+    if(!inMain(leaf))throw Error("No main document pane")
+   }
    if(open){
     // A restored background tab can have its file path but no Markdown view yet.
     if(leaf.isDeferred){
@@ -3423,11 +3444,12 @@ module.exports=class Study extends Plugin{
     }
     await w.revealLeaf(leaf)
    }else{
-    const {mode,source}=active?.getViewState().state||{}
+    const {mode,source}=(inMain(active)?active:leaf)?.getViewState?.()?.state||{}
     await leaf.openFile(file,{active:true,...(mode==="preview"||mode==="source"?{state:{mode,source}}:{})})
    }
    const view=leaf.view
    if(!current()||view.file!==file||revision(view.getViewData())!==q.rev)return wait()
+   w.containerEl?.ownerDocument?.defaultView?.focus?.()
    w.setActiveLeaf(leaf,{focus:true})
    view.setEphemeralState({line:q.line,focus:true})
    if(view.getMode()==="source"){
@@ -4292,7 +4314,7 @@ function studySurface(plugin,api,primary){
     }
     return where;
   }
-  let position=pref('position')||{side:'window'};
+  let position=pref('position')||{side:'left'};
   // Keep popout geometry separately when the panel is temporarily docked.
   let floating=pref('floating')||(position.side==='window'?position:{});
   let sizing=null,settling=null,stopTracking=()=>{},freshHeight=!floating.height;
@@ -4396,7 +4418,7 @@ function studySurface(plugin,api,primary){
     if(where.tab||where.side==='window'||list.length!==2||!list.includes(g)||g.children?.length!==1)return;
     const other=list.find(x=>x!==g);
     if(!g.setDimension||!other?.setDimension)return;
-    const n=Math.max(12,Math.min(88,Number(where.percent)||42));
+    const n=Math.max(12,Math.min(88,Number(where.percent)||(where.side==='left'?50:42)));
     g.setDimension(n);other.setDimension(100-n);split.recomputeChildrenDimensions?.();
   }
   async function show(where,force){

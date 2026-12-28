@@ -40,7 +40,7 @@ Yes. At new moon, the far side faces the Sun.
 
 In **Reading view** or **Live Preview**, fold the first heading with the arrow next to it. Try to answer before you expand it. If these are the only two questions in your group, clicking the first box changes its progress from **0/2 to 1/2**. When you revisit the same question, click the next box. The count stays at **1/2** because you’ve still covered just one of the two questions. Click the rightmost checkmark to undo one review.
 
-**Want to read without the review controls?** Click the round R icon on the left to hide or restore the window and the checkboxes. You can also run **Toggle study panel**. The window opens separately by default. Use the move button to dock it. If the companion quiz plugin is installed, both plugins share the window and settings tab. Each keeps its own history.
+**Want to read without the review controls?** Click the round R icon on the left to hide or restore the window and the checkboxes. You can also run **Toggle study panel**. Learn opens in the lower half of the left sidebar. Use the move button or drag the tab to reposition it. Random review opens notes in the main document area. If the companion quiz plugin is installed, both plugins share the window and settings tab. Each keeps its own history.
 
 **Choose what to study.** Open a group in Learn. Check a folder to select the notes currently in it, then clear individual boxes to narrow the selection. A group can span folders. Add new notes, imports and copies manually. Existing memberships survive the update.
 

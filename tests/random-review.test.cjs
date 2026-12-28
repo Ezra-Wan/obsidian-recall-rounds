@@ -931,3 +931,36 @@ test("turning sync off and on without deciding keeps the first unsynced counts",
  assert.equal(p.s.options.syncByTitle,false)
  assert.deepEqual(["A.md","B.md"].map(path=>p.mark(qs(path)[0])),[3,1])
 })
+
+test("a new group previews available questions without enrolling the note",async()=>{
+  const {p,qs}=await fixture({"a.md":"### A\nanswer\n### B\nanswer"},{options:{autoGroup:0}})
+  const note=p.idx.get("a.md")
+  assert.equal(p.stats([note]).n,0)
+  assert.equal(p.availableCount(note),2)
+  p.s.skip[qs("a.md")[1].key]=true
+  assert.equal(p.availableCount(note),1)
+  assert.equal(p.availableCount({...note,blocked:true}),0)
+  assert.equal(p.stats([note]).n,0)
+  assert.deepEqual(note.members,[])
+})
+
+test("review opens in the main document area, leaving a detached copy and a pinned tab alone",async()=>{
+  for(const pinned of [false,true]){
+    const {workspace:w,leaf,run,opened,vault}=await fixture({"a.md":"### A\nanswer"})
+    const main=w.rootSplit={},pop={}
+    const detached={getRoot:()=>pop,view:{getViewType:()=>"markdown",file:vault.getAbstractFileByPath("a.md")}}
+    const active={getRoot:()=>pop,view:{getViewType:()=>"study-view-area-v2"}}
+    const pinnedNote={getRoot:()=>main,parent:{},view:{getViewType:()=>"markdown"},getViewState:()=>({pinned:true})}
+    leaf.getRoot=()=>main
+    w.getMostRecentLeaf=root=>root===main?(pinned?pinnedNote:leaf):active
+    w.getLeavesOfType=()=>[detached,pinned?pinnedNote:leaf]
+    w.getLeaf=()=>assert.fail("must not use the focused popout")
+    let created=0,selected
+    w.createLeafInTabGroup=group=>{assert.equal(group,pinnedNote.parent);created++;return leaf}
+    w.setActiveLeaf=target=>{selected=target}
+    assert.equal((await run()).title,"A")
+    assert.equal(selected,leaf)
+    assert.equal(created,Number(pinned))
+    assert.deepEqual(opened,[["a.md",0]])
+  }
+})
