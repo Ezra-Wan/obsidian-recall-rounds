@@ -17,9 +17,9 @@ const hook = registerHooks({
 const Study = require("../main.js")
 hook.deregister()
 // Inspect pure selection helpers without changing the plugin's public entry point.
-const {noteTree,noteSelection,chooseNotes,titleGroups}=new Function("module","require",
+const {noteTree,noteSelection,chooseNotes,titleGroups,renamedChapters,outlineKey}=new Function("module","require",
  require("node:fs").readFileSync(require.resolve("../main.js"),"utf8")+
- "\nreturn {noteTree,noteSelection,chooseNotes,titleGroups}")({},()=>({Plugin:class{}}))
+ "\nreturn {noteTree,noteSelection,chooseNotes,titleGroups,renamedChapters,outlineKey}")({},()=>({Plugin:class{}}))
 
 async function fixture(notes, overrides={}) {
   const files = new Map(Object.keys(notes).map(path => [path, {path, extension:"md"}]))
@@ -462,4 +462,135 @@ test("title sharing can count copies inside one note and ignores missing or pend
  p.setMark(qs("a.md")[0],2)
  assert.deepEqual(qs("a.md").map(q=>p.mark(q)),[2,2])
  assert.equal(p.mark(qs("b.md")[0]),2)
+})
+
+function reviewClock(p){
+ let id=0
+ const timers=new Map()
+ const make=()=>({ownerDocument:doc,style:{},textContent:"",children:[],setAttribute(){},appendChild(el){this.children.push(el)}})
+ const doc={createElement:make,createDocumentFragment:make,defaultView:{
+  setTimeout(callback,delay){assert.equal(delay,3000);timers.set(++id,callback);return id},
+  clearTimeout(n){timers.delete(n)}
+ }}
+ p.document=doc
+ return {tick(){const jobs=[...timers.values()];timers.clear();for(const job of jobs)job()},timers}
+}
+async function trackedFixture(count=3){
+ const original="## 第一节\n"+Array.from({length:count},(_,n)=>"### 题"+(n+1)+"\n正文"+(n+1)).join("\n")
+ const notes={"目录/源.md":original}
+ const f=await fixture(notes,{groups:{"目录/源.md":[1,2]}})
+ const {p,qs,vault}=f,path="目录/源.md"
+ const file=vault.getAbstractFileByPath(path)
+ const clock=reviewClock(p)
+ p.beginManualGroups({});p.reindex()
+ for(const [i,q] of qs(path).entries())p.s.marks[q.key]=i%3+1
+ let mtime=0
+ const update=async text=>{
+  notes[path]=text;file.stat={mtime:++mtime,size:text.length}
+  await p.loadNotes()
+ }
+ return {...f,path,notes,file,original,update,clock}
+}
+test("chapter confirmation waits for stable edits, then moves only the marked questions once",async()=>{
+ const {p,qs,path,original,update,clock}=await trackedFixture(10)
+ const previous=structuredClone(p.s.marks)
+ assert.doesNotMatch(JSON.stringify(p.s.reviewNotes),/正文/)
+ await update(original.replaceAll("正文","订正正文"))
+ assert.equal(clock.timers.size,0)
+ for(const name of ["一","一、","一、概念"])await update(original.replace("第一节",name))
+ assert.equal(clock.timers.size,1)
+ const editor={getValue:()=>original.replace("第一节","一、概念（正在输入）")}
+ p.delayEdit(path,editor);clock.tick()
+ assert.deepEqual(p.s.marks,previous)
+ assert.equal(p.noteEdits.get(path).notice,undefined)
+ await update(editor.getValue())
+ clock.tick()
+ const edit=p.noteEdits.get(path)
+ assert.equal(edit.moves.length,10)
+ assert.ok(edit.notice)
+ assert.deepEqual(p.s.marks,previous)
+ assert.ok(qs(path).every(q=>p.mark(q)===0))
+ assert.equal(p.finishEdit(path,edit,true),true)
+ assert.equal(p.finishEdit(path,edit,true),false)
+ assert.deepEqual(qs(path).map(q=>p.mark(q)),[1,2,3,1,2,3,1,2,3,1])
+ assert.equal(Object.keys(p.s.marks).length,10)
+})
+test("undo, extra questions, reordering and an ambiguous chapter never trigger a silent transfer",async()=>{
+ const {p,path,original,update,clock}=await trackedFixture()
+ const before=structuredClone(p.s.marks)
+ const revised=original.replace("第一节","乙")
+ await update(revised);await update(original);clock.tick()
+ assert.equal(p.noteEdits.size,0)
+ await update(revised);clock.tick()
+ const stale=p.noteEdits.get(path)
+ await update(revised+"\n### 新题")
+ assert.equal(p.finishEdit(path,stale,true),false)
+ clock.tick()
+ assert.equal(p.noteEdits.size,0)
+ assert.deepEqual(p.s.marks,before)
+ const x=[[ [2,"甲"] ],"第一问",3],z=[[[2,"甲"]],"第二问",3],renamed=(x,name)=>[[[2,name]],x[1],3]
+ const rows=[x,z],marks=Object.fromEntries(rows.map(q=>[outlineKey(path,q),2]))
+ for(const next of [[renamed(z,"乙"),renamed(x,"乙")],rows.map(q=>renamed(q,"乙")).concat(rows.map(q=>renamed(q,"丙")))]){
+  assert.deepEqual(renamedChapters(path,rows,next,marks),{moves:[],unresolved:2})
+ }
+})
+test("declining a chapter change retains the old record; a click cannot overwrite a newer check",async()=>{
+ const {p,qs,path,original,update,clock}=await trackedFixture()
+ const snapshot=structuredClone(p.s.marks)
+ await update(original.replace("第一节","第二节"));clock.tick()
+ assert.ok(p.finishEdit(path,p.noteEdits.get(path)))
+ assert.deepEqual(p.s.marks,snapshot)
+ await update(original);clock.tick()
+ assert.equal(p.mark(qs(path)[0]),1)
+ await update(original.replace("第一节","第三节"));clock.tick()
+ const prior=p.noteEdits.get(path)
+ p.setMark(qs(path)[0],3)
+ assert.equal(p.finishEdit(path,prior,true),false)
+ assert.equal(p.mark(qs(path)[0]),3)
+})
+test("known moves preserve membership, the original note number and checks, even for a moved folder",async()=>{
+ const {p,path}=await trackedFixture()
+ const id=p.s.reviewNotes[path].id
+ p.rename("目录","新位置")
+ const dest="新位置/源.md"
+ assert.equal(p.s.reviewNotes[dest].id,id)
+ assert.equal(p.mark(p.idx.get(dest).qs[2]),3)
+ assert.deepEqual(p.idx.get(dest).members,[1,2])
+ assert.deepEqual(p.missingIn(1),[])
+})
+test("a missing note stays in its groups; only an explicit, unchanged match can claim its marks",async()=>{
+ const {p,qs,path,notes,vault,original}=await trackedFixture()
+ const id=p.s.reviewNotes[path].id
+ const files=new Map(),add=(name,text)=>{notes[name]=text;files.set(name,{path:name,extension:"md"})}
+ add("其他/源.md",original);add("无关.md","### 无关")
+ vault.getMarkdownFiles=()=>[...files.values()]
+ vault.getAbstractFileByPath=path=>files.get(path)
+ await p.loadNotes()
+ assert.equal(p.idx.has(path),false)
+ assert.equal(p.idx.get("其他/源.md").def,0)
+ assert.equal(p.mark(qs("其他/源.md")[0]),0)
+ const lost=p.missingIn(1)[0]
+ assert.equal(lost.path,path);assert.deepEqual(p.missingIn(2),[lost])
+ assert.ok(!p.availableFor(lost,p.idx.get("无关.md")))
+ assert.equal(await p.reconnect(lost,p.idx.get("无关.md")),false)
+ notes["其他/源.md"]=original+"\n### 后加"
+ assert.equal(await p.reconnect(lost,p.idx.get("其他/源.md")),false)
+ notes["其他/源.md"]=original
+ assert.equal(await p.reconnect(lost,p.idx.get("其他/源.md")),true)
+ assert.equal(await p.reconnect(lost,p.idx.get("其他/源.md")),false)
+ assert.equal(p.s.reviewNotes["其他/源.md"].id,id)
+ assert.deepEqual(p.idx.get("其他/源.md").members,[1,2])
+ assert.deepEqual(qs("其他/源.md").map(q=>p.mark(q)),[1,2,3])
+ assert.deepEqual(p.missingIn(1),[])
+ assert.deepEqual(p.missingIn(2),[])
+})
+test("delete and recreate at the exact same path cannot inherit an earlier file's checks",async()=>{
+ const {p,path,qs}=await trackedFixture()
+ assert.ok(p.retire(path));await p.loadNotes()
+ assert.equal(p.missingIn(1).length,1)
+ assert.equal(p.idx.get(path).def,0)
+ assert.equal(p.mark(qs(path)[0]),0)
+ p.toggleFile(path,1)
+ assert.equal(p.mark(qs(path)[0]),0)
+ assert.ok(!p.availableFor(p.missingIn(1)[0],p.idx.get(path)))
 })

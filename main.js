@@ -405,6 +405,51 @@ function getField(p,title,placeholder){
  field.type="text";field.placeholder=placeholder;field.autocomplete="off";field.setAttribute("aria-label",title)
  return field
 }
+// Only the question outline is saved. Answers and line positions are never part of it.
+function questionOutline(note){
+ return note.entries.filter(row=>row.base).map(row=>JSON.parse(row.base).slice(2))
+}
+function outlineKey(path,row){return JSON.stringify([path,"q",...row])}
+function sameOutline(a,b){return JSON.stringify(a)===JSON.stringify(b)}
+function renamedChapters(path,before,after,marks){
+ const key=r=>outlineKey(path,r)
+ const now=new Set(after.map(key)),lost=new Set(before.map(key).filter(k=>marks[k]>0&&!now.has(k)))
+ if(!lost.size)return {moves:[],unresolved:0}
+ // A proposed chapter must be unique in both versions, with exactly the
+ // same parent, question order, formats and subheadings below its new name.
+ function sections(rows){
+  const byName=new Map(),byShape=new Map()
+  for(const row of rows){
+   const [parents,name,format]=row
+   for(let i=0;i<parents.length;i++){
+    const prefix=JSON.stringify(parents.slice(0,i+1))
+    let part=byName.get(prefix)
+    if(!part)byName.set(prefix,part={prefix,parent:parents.slice(0,i),level:parents[i][0],content:[],keys:[]})
+    part.content.push([parents.slice(i+1),name,format])
+    part.keys.push(key(row))
+   }
+  }
+  for(const part of byName.values()){
+   const shape=JSON.stringify([part.parent,part.level,part.content])
+   byShape.set(shape,byShape.has(shape)?null:part)
+  }
+  return {byName,byShape}
+ }
+ const a=sections(before),b=sections(after),moves=[]
+ for(const [shape,old] of a.byShape){
+  const next=b.byShape.get(shape)
+  if(!old||!next||b.byName.has(old.prefix)||a.byName.has(next.prefix))continue
+  if(new Set(old.keys).size!==old.keys.length)continue
+  old.keys.forEach((source,i)=>{
+   const target=next.keys[i]
+   if(!lost.has(source)||Object.hasOwn(marks,target))return
+   lost.delete(source)
+   moves.push([source,target,marks[source]])
+  })
+ }
+ return {moves,unresolved:lost.size}
+}
+
 // Each group contains individual vault paths. A folder only selects its present descendants.
 function noteTree(notes){
  const root={path:"",folders:new Map(),children:[],all:[]}
@@ -442,11 +487,54 @@ class GroupDialog extends (Modal||class{}){
   this.modalEl.classList.add("xr-modal")
   this.contentEl.classList.add("xr-dialog")
   if(this.mode==="pick")this.pick()
-  else this.edit()
+  else if(this.mode==="missing"){
+   this.setTitle(this.group.name)
+   this.recover(this.seed,()=>this.close())
+  }else this.edit()
  }
  onClose(){
   if(this.p.dialog===this)this.p.dialog=null
   this.contentEl.replaceChildren()
+ }
+ recover(lost,back){
+  const p=this.p,t=localText(p),root=this.contentEl,deck=this.group
+  root.querySelector(".xr-recovery")?.remove()
+  root.classList.add("xr-recovering")
+  const page=el(root,"xr-recovery")
+  const quit=path=>{root.classList.remove("xr-recovering");page.remove();back(path)}
+  const rows=p.missingIn(deck.id)
+  if(!lost&&rows.length===1)lost=rows[0]
+  if(!lost){
+   for(const item of rows)keyboardButton(page,"xr-pick-row",item.path,()=>this.recover(item,back))
+   return
+  }
+  const icon=el(page,"xr-lost-icon")
+  if(setIcon)setIcon(icon,"file-question")
+  el(page,"xr-lost-title",t("找不到文件","File not found"))
+  el(page,"xr-lost-path",lost.path)
+  const choices=el(page,"xr-recovery-choices")
+  const choose=keyboardButton(page,"mod-cta",t("重新选择文件","Choose file"),()=>{
+   choices.replaceChildren()
+   const matches=p.items.filter(note=>p.availableFor(lost,note))
+   if(!matches.length)el(choices,"xr-empty",t("没有找到题目一致且尚未入组的笔记。","No ungrouped note has the same questions."))
+   for(const note of matches){
+    const button=keyboardButton(choices,"xr-pick-row",note.path,async()=>{
+     button.disabled=true
+     if(await p.reconnect(lost,note)){quit(note.path);return}
+     button.disabled=false
+     if(Notice)new Notice(t("文件已变化，请重新选择。","The file changed. Choose it again."))
+    })
+    button.setAttribute("aria-label",t("关联并恢复打卡记录 ","Reconnect and restore reviews for ")+note.path)
+   }
+   choose.hidden=true
+  })
+  const actions=el(page,"xr-actions")
+  keyboardButton(actions,"xr-link",t("移出本组","Remove from group"),()=>{
+   const ids=groupIds(p.s.groups[lost.key])
+   if(ids.includes(deck.id))p.assign(lost.key,false,compact(ids.filter(id=>id!==deck.id)))
+   quit()
+  })
+  keyboardButton(actions,"xr-link",t("返回","Back"),()=>quit())
  }
  pick(){
   const p=this.p,root=this.contentEl,c=this.seed,t=localText(p)
@@ -636,7 +724,20 @@ class GroupDialog extends (Modal||class{}){
    visible=notes.filter(c=>(!chosen||selected.has(c.path))&&c.path.toLowerCase().includes(term))
    controls=[];boxes=[]
    list.replaceChildren()
-   if(!visible.length)el(list,"xr-empty",!notes.length?t("还没有可加入的章节","No notes available yet"):term?t("没有匹配的章节","No matching notes"):t("还没有选中章节","No notes selected"))
+   const missing=deck?p.missingIn(deck.id).filter(c=>c.path.toLowerCase().includes(term)):[]
+   for(const lost of missing){
+    keyboardButton(list,"xr-pick-row xr-lost-row",lost.path+t(" · 找不到文件"," · File not found"),()=>{
+     this.recover(lost,path=>{
+      if(path){
+       selected.add(path)
+       const note=p.idx.get(path)
+       stats.set(path,p.stats([note]))
+      }
+      draw()
+     })
+    })
+   }
+   if(!visible.length&&!missing.length)el(list,"xr-empty",!notes.length?t("还没有可加入的章节","No notes available yet"):term?t("没有匹配的章节","No matching notes"):t("还没有选中章节","No notes selected"))
    renderTree(list,noteTree(visible),term)
    update()
   }
@@ -645,7 +746,7 @@ class GroupDialog extends (Modal||class{}){
   filter.oninput=()=>{draw();list.scrollTop=0}
   filter.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing&&!e.ctrlKey&&!e.metaKey){e.preventDefault();list.querySelector("input[data-note]")?.click()}}
   root.addEventListener("keydown",e=>{
-   if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&!e.isComposing&&!e.defaultPrevented&&!footer.hidden){
+   if(!root.classList.contains("xr-recovering")&&(e.ctrlKey||e.metaKey)&&e.key==="Enter"&&!e.isComposing&&!e.defaultPrevented&&!footer.hidden){
     e.preventDefault();commit()
    }
   })
@@ -1816,12 +1917,15 @@ module.exports=class Study extends Plugin{
   this.registerChoices(w)
   this.obs=new MutationObserver(()=>this.schedule())
   for(const ev of ["layout-change","file-open","active-leaf-change"])this.registerEvent(w.on(ev,()=>this.schedule()))
+  this.registerEvent(w.on("editor-change",(editor,info)=>{
+   if(info?.file?.path)this.delayEdit(info.file.path,editor)
+  }))
   this.registerEvent(v.on("rename",(f,old)=>{this.rename(old,f.path);this.refresh()}))
   this.registerEvent(v.on("create",()=>this.refresh()))
   this.registerEvent(v.on("delete",f=>{
    if(this.dead||!this.ready||!f?.path)return
    this.seq++
-   if(this.forget(f.path))this.persist()
+   if(this.retire(f.path))this.persist()
    this.invalidate();this.refresh()
   }))
   if(cache){
@@ -1830,7 +1934,7 @@ module.exports=class Study extends Plugin{
     if(!this.ready||f.extension!=="md")return
     if(v.getAbstractFileByPath&&v.getAbstractFileByPath(f.path)!==f)return
     const list=headers(text,meta,this.s.options)
-    list.pending=!meta?.sections
+    list.pending=!!text.trim()&&!meta?.sections
     this.raw.set(f.path,{stamp:this.stamp(f),list})
     if(this.index(f,this.raw.get(f.path).list))this.persist()
     this.invalidate()
@@ -2169,6 +2273,60 @@ module.exports=class Study extends Plugin{
    if(removed)yield [field,removed]
   }
  }
+ // Missing files keep their own records in a namespace no vault path can use.
+ // A fresh note at the vacated path must never inherit an old note's marks.
+ archiveMissing(paths){
+  const book=this.s.reviewNotes
+  if(!book)return false
+  const moved=new Map()
+  for(const path of paths){
+   const record=book[path]
+   if(!record||record.missing)continue
+   this.stopEdit(path)
+   const key="\u0000review-"+record.id
+   if(Object.hasOwn(book,key))continue
+   record.missing=path
+   moved.set(path,key)
+  }
+  return !!moved.size&&this.remapRecords(path=>moved.get(path)??path)
+ }
+ retire(path){
+  const inside=p=>p===path||p.startsWith(path+"/")
+  const moved=this.archiveMissing(Object.keys(this.s.reviewNotes||{}).filter(inside))
+  return this.forget(path)||moved
+ }
+ missingIn(id){
+  const rows=[]
+  for(const [key,record] of Object.entries(this.s.reviewNotes||{})){
+   if(record.missing&&groupIds(this.s.groups[key]).includes(id))rows.push({key,path:record.missing,id:record.id})
+  }
+  return rows.sort((a,b)=>a.path.localeCompare(b.path,this.guideLang,{numeric:true}))
+ }
+ availableFor(lost,note){
+  const record=this.s.reviewNotes?.[lost.key],path=note?.path
+  if(!record||record.id!==lost.id||!record.missing||!path||!note.qs.length||note.blocked||note.def)return false
+  if(this.s.reviewNotes[path]||this.raw.get(path)?.list.pending||!sameOutline(record.rows,questionOutline(note)))return false
+  const prefix="["+JSON.stringify(path)+","
+  for(const [field,map] of this.recordMaps()){
+   if(field==="groups"||field==="folders")continue
+   if(Object.hasOwn(map,path)||Object.keys(map).some(k=>k.startsWith(prefix)))return false
+  }
+  return !(this.s.unmatched||[]).some(row=>typeof row?.[1]==="string"&&row[1].startsWith(prefix))
+ }
+ async reconnect(lost,note){
+  if(this.dead||!this.availableFor(lost,note))return false
+  const {vault}=this.app,path=note.path,file=vault.getAbstractFileByPath(path)
+  let text
+  try{if(file)text=await vault.cachedRead(file)}catch{return false}
+  const current=this.idx.get(path)
+  if(this.dead||typeof text!=="string"||file.path!==path||vault.getAbstractFileByPath(path)!==file||
+   !this.availableFor(lost,current)||current.rev!==revision(text))return false
+  const record=this.s.reviewNotes[lost.key]
+  this.remapRecords(key=>key===lost.key?path:key)
+  delete record.missing
+  this.save(true)
+  return true
+ }
  forget(path){
   const inside=p=>typeof p==="string"&&(p===path||p.startsWith(path+"/"))
   for(const p of [...this.raw.keys()])if(inside(p)){this.raw.delete(p);this.idx.delete(p)}
@@ -2182,9 +2340,10 @@ module.exports=class Study extends Plugin{
   // Only retire destination records for sources that are still present.
   let changed=false
   const paths=[...this.raw.keys()].filter(p=>remap(p)!==p)
-  for(const p of paths)if(!this.raw.has(remap(p)))changed=this.forget(remap(p))||changed
+  for(const p of paths)if(!this.raw.has(remap(p)))changed=this.retire(remap(p))||changed
   for(const [p,rec] of [...this.raw]){
    if(remap(p)===p)continue
+   this.stopEdit(p)
    this.raw.delete(p);this.raw.set(remap(p),rec)
   }
   changed=this.remapRecords(remap)||changed
@@ -2195,6 +2354,98 @@ module.exports=class Study extends Plugin{
   if(!win||this.dead)return
   win.clearTimeout(this.wait)
   this.wait=win.setTimeout(()=>this.loadNotes(),150)
+ }
+ stopEdit(path){
+  const edit=this.noteEdits?.get(path)
+  if(!edit)return
+  this.noteEdits.delete(path)
+  this.document?.defaultView?.clearTimeout(edit.timer)
+  edit.notice?.hide?.()
+ }
+ delayEdit(path,editor){
+  const edit=this.noteEdits?.get(path),win=this.document?.defaultView
+  if(!edit||!win?.setTimeout)return
+  if(editor)edit.editor=editor
+  win.clearTimeout(edit.timer)
+  edit.timer=win.setTimeout(()=>this.reviewEdit(path,edit),3000)
+ }
+ watchOutline(c,list){
+  const notes=this.s.reviewNotes,path=c.path
+  if(!notes||list.pending)return
+  const saved=notes[path]
+  if(!c.def||c.blocked||!saved&&!c.qs.length){this.stopEdit(path);return}
+  const rows=questionOutline(c)
+  if(!saved){
+   notes[path]={id:this.s.nextReviewNote=(this.s.nextReviewNote||0)+1,rows}
+   c.dirty=true
+   return
+  }
+  if(sameOutline(saved.rows,rows)){this.stopEdit(path);return}
+  if(this.changeRules||!this.document?.defaultView?.setTimeout){
+   this.stopEdit(path)
+   saved.rows=rows;c.dirty=true
+   return
+  }
+  this.noteEdits??=new Map()
+  const previous=this.noteEdits.get(path)
+  if(previous&&sameOutline(previous.rows,rows)){
+   if(!previous.notice)this.delayEdit(path)
+   return
+  }
+  this.stopEdit(path)
+  this.noteEdits.set(path,{id:saved.id,rows,editor:previous?.editor})
+  this.delayEdit(path)
+ }
+ editIsCurrent(path,edit){
+  if(this.dead||this.noteEdits?.get(path)!==edit||this.s.reviewNotes[path]?.id!==edit.id)return false
+  const list=this.raw.get(path)?.list
+  if(!list||list.pending)return false
+  if(edit.editor?.getValue){
+   try{if(revision(edit.editor.getValue())!==list.rev)return false}catch{return false}
+  }
+  return true
+ }
+ finishEdit(path,edit,restore=false){
+  if(!this.editIsCurrent(path,edit))return false
+  const record=this.s.reviewNotes[path]
+  if(restore){
+   const {moves}=renamedChapters(path,record.rows,edit.rows,this.s.marks)
+   if(!sameOutline(moves,edit.moves)){
+    this.stopEdit(path)
+    this.watchOutline(this.idx.get(path),this.raw.get(path).list)
+    return false
+   }
+   for(const [from,to,count] of moves){
+    this.s.marks[to]=count
+    delete this.s.marks[from]
+   }
+  }
+  record.rows=edit.rows
+  this.stopEdit(path)
+  this.save()
+  return true
+ }
+ reviewEdit(path,edit){
+  if(!this.editIsCurrent(path,edit)||edit.notice)return
+  const record=this.s.reviewNotes[path],t=localText(this)
+  const {moves,unresolved}=renamedChapters(path,record.rows,edit.rows,this.s.marks)
+  const name=labelOf(path)
+  if(!moves.length||!Notice||!this.document.createDocumentFragment){
+   if(unresolved&&Notice)new Notice(t("《"+name+"》有 "+unresolved+" 道题暂时对不上原来的打卡记录，请核对题名和章节。",
+    unresolved+" questions in “"+name+"” no longer match their reviews. Check titles and sections."),7000)
+   this.finishEdit(path,edit)
+   return
+  }
+  edit.moves=moves
+  const fragment=this.document.createDocumentFragment(),bar=el(fragment,"xr-keep-checks")
+  const text=t("《"+name+"》的章节名称已更改，保留这 "+moves.length+" 道题的打卡记录吗？",
+   "Section renamed in “"+name+"”. Keep reviews for "+moves.length+" questions?")
+  el(bar,"xr-keep-message",text+(unresolved?t(" 另有 "+unresolved+" 道题需核对。"," Check "+unresolved+" other questions."):""),"span")
+  keyboardButton(bar,"xr-keep mod-cta",t("保留","Keep"),()=>this.finishEdit(path,edit,true))
+  const dismiss=keyboardButton(bar,"xr-dismiss","×",()=>this.finishEdit(path,edit))
+  dismiss.setAttribute("aria-label",t("关闭并保留旧记录","Dismiss and keep the old records separate"))
+  bar.onclick=e=>e.stopPropagation()
+  edit.notice=new Notice(fragment,0)
  }
  beginManualGroups(stored){
   const s=this.s
@@ -2225,6 +2476,7 @@ module.exports=class Study extends Plugin{
  index(f,list,old){
   const c=analyse(f,list,this.s,old)
   this.pinPreviousGroup(f.path,c,list)
+  this.watchOutline(c,list)
   // A duplicate resolved by editing the note must not acquire an old checkmark on undo.
   if(!list.pending&&this.s.pendingRules){
    const prefix="["+JSON.stringify(f.path)+',"q",'
@@ -2246,7 +2498,8 @@ module.exports=class Study extends Plugin{
   if(this.dead)return
   const seq=++this.seq,cache=this.app.metadataCache,v=this.app.vault,files=v.getMarkdownFiles()
   const live=new Set(files.map(f=>f.path)),failed=[]
-  let lost=false
+  const missing=Object.keys(this.s.reviewNotes||{}).filter(path=>!live.has(path)&&!this.s.reviewNotes[path].missing)
+  let lost=this.archiveMissing(missing)
   for(const path of [...this.raw.keys()])if(!live.has(path))lost=this.forget(path)||lost
   if(lost)this.persist()
   for(let i=0;i<files.length;i+=12){
@@ -2260,7 +2513,7 @@ module.exports=class Study extends Plugin{
      if(!this.dead&&this.seq===seq&&path===f.path&&stamp===this.stamp(f)&&this.raw.get(path)===cached){
       const current=cache?.getFileCache(f)
       const list=headers(text,current,this.s.options)
-      list.pending=!!cache?.getFileCache&&!current?.sections
+      list.pending=!!text.trim()&&!!cache?.getFileCache&&!current?.sections
       this.raw.set(path,{stamp,list})
      }
     }catch{
@@ -2394,7 +2647,8 @@ module.exports=class Study extends Plugin{
     for(const field of ["marks","skip","sections","legacySections","unmatched"]){
      if(field in draft)this.s[field]=draft[field]
     }
-    this.reindex()
+    this.changeRules=!!patch.matching
+    try{this.reindex()}finally{this.changeRules=false}
    }else this.invalidate()
   })
   // Keep later vault writes running even if this dialog reports a failure.
@@ -2850,6 +3104,12 @@ module.exports=class Study extends Plugin{
    ui.symbol(actions,"list-edit",t("管理背诵组","Manage review group"),()=>this.editGroup(selected),"sv-manage")
    ui.symbol(actions,"shuffle",t("随机抽背","Random review"),()=>this.randomReview(selected.id),"sv-go")
   }else ui.symbol(actions,"folder-plus",t("添加背诵笔记","Add notes"),()=>this.editGroup(selected),"sv-go sv-add")
+  const missing=this.missingIn(selected.id)
+  if(missing.length){
+   const title=missing.length===1?labelOf(missing[0].path)+t(" · 找不到文件"," · File not found"):
+    t(missing.length+" 篇笔记找不到文件",missing.length+" missing notes")
+   ui.button(block,"sv-action xr-lost-row",title,()=>this.showGroup("missing",selected,null),"file-question")
+  }
  }
  goToPeer(q,box,editor){
   if(!q.conflict||!this.valid(q))return
@@ -2963,6 +3223,7 @@ module.exports=class Study extends Plugin{
   this.settingsTab?.hide()
   this.lookTab?.hide()
   this.guideBlocks.clear()
+  for(const path of this.noteEdits?.keys()||[])this.stopEdit(path)
   this.cancelTarget?.()
   this.dead=true
   this.app.workspace.trigger?.("study-view:recall-v1",false)
