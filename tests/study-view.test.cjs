@@ -221,7 +221,9 @@ test("renamed plugin keeps its installation and data identity",()=>{
   const manifest=require("../manifest.json")
   assert.equal(manifest.name,"Recall Rounds · 背大题")
   assert.equal(manifest.id,"xigai-mirror")
-  assert.match(manifest.description,/Obsidian 背题/)
+  assert.equal(manifest.author,"Ezra-Wan")
+  assert.match(manifest.description,/大题.*打卡.*抽背/)
+  assert.doesNotMatch(manifest.description,/Obsidian|Learn|[\r\n]/i)
 })
 
 function compactViews(){
