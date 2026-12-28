@@ -17,9 +17,9 @@ const hook = registerHooks({
 const Study = require("../main.js")
 hook.deregister()
 // Inspect pure selection helpers without changing the plugin's public entry point.
-const {noteTree,noteSelection,chooseNotes}=new Function("module","require",
+const {noteTree,noteSelection,chooseNotes,titleGroups}=new Function("module","require",
  require("node:fs").readFileSync(require.resolve("../main.js"),"utf8")+
- "\nreturn {noteTree,noteSelection,chooseNotes}")({},()=>({Plugin:class{}}))
+ "\nreturn {noteTree,noteSelection,chooseNotes,titleGroups}")({},()=>({Plugin:class{}}))
 
 async function fixture(notes, overrides={}) {
   const files = new Map(Object.keys(notes).map(path => [path, {path, extension:"md"}]))
@@ -386,4 +386,80 @@ test("upgrade pins existing group memberships once and ignores future notes in o
  await p.loadNotes()
  assert.equal(p.idx.get(plain.path).def,0)
  assert.equal(p.s.pendingGroups,undefined)
+})
+
+test("title sharing applies the minimum across decks, including zero and differing answers",async()=>{
+ const notes={
+  "A.md":"## A\n### 1、特点（P5）\n答案一\n### 单独",
+  "B.md":"## B\n### 特点\n不同答案",
+  "C.md":"### 特点\n未入组",
+  "D.md":"### 特点\n免背",
+  "E.md":"### 特点\n另一个组"
+ }
+ const {p,qs}=await fixture(notes,{groups:{"A.md":[1,2],"B.md":2,"C.md":0,"D.md":1,"E.md":0}})
+ const at=path=>qs(path+".md")[0]
+ const mark=path=>p.mark(at(path))
+ p.queue=Promise.resolve()
+ const writes=[]
+ p.saveData=async s=>writes.push(structuredClone(s))
+ p.s.marks[at("A").key]=1;p.s.marks[at("B").key]=3
+ p.s.skip[at("D").key]=true
+ const original=structuredClone(p.s)
+ assert.equal(titleGroups(p).affected,2)
+ assert.deepEqual(p.s,original)
+ assert.deepEqual(["A","B"].map(mark),[1,3])
+ await p.savePreferences({syncByTitle:true},true)
+ assert.deepEqual(["A","B","C","D"].map(mark),[1,1,0,0])
+ assert.equal(writes[0].marks[at("B").key],1)
+ p.setMark(at("A"),2)
+ assert.deepEqual(["A","B","C","D"].map(mark),[2,2,0,0])
+ p.setMark(at("B"),1)
+ assert.deepEqual(["A","B"].map(mark),[1,1])
+ p.toggleFile("E.md",2)
+ assert.deepEqual(["A","B","E"].map(mark),[0,0,0])
+ assert.equal(titleGroups(p).affected,3)
+ p.setMark(at("B"),3)
+ await p.savePreferences({syncByTitle:false},true)
+ p.setMark(at("B"),0)
+ assert.deepEqual(["A","B","E"].map(mark),[3,0,3])
+ await p.queue
+ assert.deepEqual(writes.at(-1),p.s)
+})
+test("a failed settings write cannot lower the number of checks",async()=>{
+ const {p,qs}=await fixture({"A.md":"### Q","B.md":"### Q"})
+ const old=qs("A.md")[0]
+ p.s.marks[old.key]=3
+ p.queue=Promise.resolve();p.saveData=async()=>{throw Error("not writable")}
+ const before=structuredClone(p.s)
+ await assert.rejects(p.savePreferences({syncByTitle:true},true),/not writable/)
+ assert.deepEqual(p.s,before)
+ assert.equal(p.mark(old),3)
+})
+test("a transient duplicate pauses reviews and keeps marks and skip choices",async()=>{
+ const notes={"A.md":"### First\nAnswer\n### Other"}
+ const {p,qs,vault}=await fixture(notes)
+ const [old,second]=qs("A.md")
+ p.s.marks[old.key]=2;p.s.marks[second.key]=1;p.s.skip[second.key]=true
+ const before=structuredClone(p.s)
+ const file=vault.getAbstractFileByPath("A.md")
+ notes["A.md"]="### First\nAnswer\n### First\nEditing a copy"
+ file.stat={mtime:12,size:55};await p.loadNotes()
+ assert.ok(qs("A.md").every(q=>q.conflict))
+ assert.deepEqual(p.s,before)
+ notes["A.md"]="### First\nAnswer\n### Other\nNew words"
+ file.stat={mtime:13,size:55};await p.loadNotes()
+ assert.deepEqual(qs("A.md").map(q=>p.mark(q)),[2,1])
+ assert.deepEqual(p.s,before)
+})
+test("title sharing can count copies inside one note and ignores missing or pending sources",async()=>{
+ const {p,qs}=await fixture({"a.md":"### Same\nAnswer one\n### Same\nAnswer two","b.md":"### Same"})
+ assert.equal(titleGroups(p).affected,3)
+ p.raw.get("b.md").list.pending=true
+ assert.equal(titleGroups(p).incomplete,true)
+ assert.equal(titleGroups(p).affected,2)
+ p.raw.get("b.md").list.pending=false
+ p.s.options.syncByTitle=true;p.reindex()
+ p.setMark(qs("a.md")[0],2)
+ assert.deepEqual(qs("a.md").map(q=>p.mark(q)),[2,2])
+ assert.equal(p.mark(qs("b.md")[0]),2)
 })

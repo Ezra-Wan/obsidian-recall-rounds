@@ -1,6 +1,6 @@
 const {Plugin,Component,Menu,Modal,Notice,ItemView,MarkdownRenderChild,getLanguage,Platform,setIcon,addIcon,removeIcon,PluginSettingTab,editorInfoField,editorLivePreviewField}=require("obsidian")
 const colors=["var(--xr-first)","var(--xr-second)","var(--xr-third)"]
-const defaults={autoGroup:0,omitSections:"",omitFiles:"",first:"主组",second:"第二组"}
+const defaults={autoGroup:0,syncByTitle:false,omitSections:"",omitFiles:"",first:"主组",second:"第二组"}
 const splitList=s=>String(s||"").split(/[,，\n]/).map(x=>x.trim()).filter(Boolean)
 const tidy=s=>String(s||"").replace(/<!--[\s\S]*?-->|<\/?[^>\n]+>/g,"")
  .replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g,(_,a,b)=>b||a)
@@ -223,6 +223,7 @@ function analyse(file,list,s,old=legacyByFile(s)){
    const scope=!level&&(last?.level===3||last?.question&&last.level>=4)?ancestry.slice(0,-1):ancestry
    const storageScope=!level&&last?.level===3?ancestry.slice(0,-1):ancestry
    const id=canon(title,prefix)
+   row.syncTitle=id
    const group=JSON.stringify([path,"q",scope,id])
    // Separate persisted identities from the normalized titles used for conflicts.
    row.base=JSON.stringify([path,"q",storageScope,level?canon(title,""):id,level||prefix])
@@ -251,42 +252,13 @@ function analyse(file,list,s,old=legacyByFile(s)){
   }
  }
  // Validate before applying any visibility, mode, grouping or skip rules.
- const conflicts=new Set()
- // Also reject aliases that reduce to the same persisted key under different prefix settings.
- for(const groups of [byKey,bindings,aliases])for(const [key,twins] of groups){
-  if(twins.length<2)continue
-  conflicts.add(JSON.stringify(JSON.parse(key)[2]))
-  for(const row of twins){clear("marks",row.base);clear("skip",row.base)}
+ // Saving a half-edited heading must never erase the old marks.
+ // Without title sharing, pause indistinguishable prompts until the titles differ.
+ for(const groups of [byKey,bindings,aliases])for(const twins of groups.values()){
+  if(twins.length<2||options.syncByTitle&&twins.every(r=>r.syncTitle===twins[0].syncTitle))continue
   for(let i=0;i<twins.length;i++){
    twins[i].conflict=true
    twins[i].peer=twins[(i+1)%twins.length].line
-  }
- }
- // If B was renamed to A and then back to B, B's old binding must not revive.
- // Only consider stale keys in an affected scope. Never touch a distinct live title.
- if(!list.pending&&conflicts.size){
-  const prefix="["+JSON.stringify(path)+',"q",'
-  // A longer prefix can hide an existing binding without any edit to the note.
-  // Keep the old format dormant, without giving its checks to the new format.
-  const shadowed=new Set()
-  for(const row of entries){
-   if(row.level||!row.base||row.conflict)continue
-   const [,,parent,,selected]=JSON.parse(row.base)
-   for(const token of rules.prefixes){
-    if(token===selected||!selected.startsWith(token))continue
-    shadowed.add(JSON.stringify([path,"q",parent,canon(row.title,token),token]))
-   }
-  }
-  for(const field of ["marks","skip"])for(const key of Object.keys(s[field]||{})){
-   if(bindings.has(key)||shadowed.has(key)||!key.startsWith(prefix))continue
-   let scope,format
-   try{
-    const parts=JSON.parse(key)
-    scope=JSON.stringify(parts[2]);format=parts[4]??3
-   }catch{continue}
-   // Inactive formats are dormant, not deleted. They can be turned back on.
-   if(typeof format==="number"?!rules.levels.includes(format):!rules.prefixes.includes(format))continue
-   if(conflicts.has(scope))clear(field,key)
   }
  }
  for(const [key,repeated] of scopes)if(repeated.length>1){
@@ -1365,6 +1337,87 @@ function hotkeySettings(parent,tab,t){
 }
 
 // Each section owns a draft. Only a validated Save applies it to this vault.
+// Scan once per note, regardless of the number of decks that contain it.
+function titleGroups(p,notes=p.items,s=p.s){
+ const grouped=new Map()
+ let affected=0,incomplete=p.indexed===false
+ for(const [path,rec] of p.raw){
+  if(!groupIds(s.groups[path]).length&&!p.idx.get(path)?.def)continue
+  if(rec.failed||rec.list.pending&&rec.list.rev?.trim()||p.noteEdits?.has(path))incomplete=true
+ }
+ for(const c of notes){
+  if(!c.def||c.blocked||p.raw.get(c.path)?.list.pending||p.noteEdits?.has(c.path))continue
+  for(const q of c.qs){
+   if(!q.syncTitle||p.skipped(q,s))continue
+   const key=q.syncTitle
+   if(!grouped.has(key))grouped.set(key,[])
+   grouped.get(key).push(q)
+  }
+ }
+ for(const [key,rows] of grouped){
+  if(rows.length<2)grouped.delete(key)
+  else affected+=rows.length
+ }
+ return {grouped,affected,incomplete}
+}
+function useLowestMarks(state,grouped){
+ let dirty=false
+ for(const rows of grouped.values()){
+  let low=3
+  for(const row of rows)low=Math.min(low,state.marks[row.base]??0)
+  for(const row of rows)if((state.marks[row.base]??0)>low){
+   state.marks[row.base]=low;dirty=true
+  }
+ }
+ return dirty
+}
+function titleSyncControl(root,p,t,change){
+ const name=t("相同题同步打卡记录","Sync reviews for matching titles")
+ const row=el(root,"xr-pref-row sv-pref-line sv-pref-switch xr-sync-line")
+ const label=el(row,"xr-pref-label sv-pref-name",name,"span")
+ const info=keyboardButton(label,"xr-sync-info","",()=>{if(pinned)close();else{pinned=true;show()}})
+ info.setAttribute("aria-label",t("查看同步风险和影响题数","Show sync risks and question count"))
+ if(setIcon)setIcon(info,"info");else info.textContent="ⓘ"
+ const tip=el(row,"xr-sync-tip");tip.setAttribute("role","tooltip");tip.hidden=true
+ el(tip,"",t("注意，启用后，同名题将按最低打卡次数同步，不区分答案。",
+  "When enabled, questions with the same title use the lowest review count, even if their answers differ."))
+ const count=el(tip,"xr-sync-count")
+ const refresh=()=>{
+  if(tip.hidden)return
+  const {affected,incomplete}=titleGroups(p)
+  count.textContent=incomplete?t("题目统计中…","Counting questions…"):
+    t("共影响 "+affected+" 道题。",affected+" questions affected.")
+  info.setAttribute("aria-description",tip.textContent)
+ }
+ let pinned=false
+ function show(){
+  tip.hidden=false
+  info.setAttribute("aria-expanded","true")
+  refresh()
+  p.refreshSyncNotice=refresh
+ }
+ function close(){
+  pinned=false;tip.hidden=true;info.setAttribute("aria-expanded","false")
+  if(p.refreshSyncNotice===refresh)p.refreshSyncNotice=null
+ }
+ close()
+ info.onpointerenter=e=>{if(e.pointerType!=="touch")show()}
+ info.onpointerleave=()=>{if(!pinned&&root.ownerDocument.activeElement!==info)close()}
+ info.onfocus=show
+ info.onblur=close
+ info.onkeydown=e=>{if(e.key==="Escape"&&!tip.hidden){e.preventDefault();e.stopPropagation();close()}}
+ const control=el(row,"xr-pref-control sv-pref-control")
+ const toggle=keyboardButton(control,"checkbox-container xr-sync-switch","",()=>{set(!on);change()})
+ toggle.setAttribute("role","switch");toggle.setAttribute("aria-label",name)
+ let on=false
+ function set(value){
+  on=!!value
+  toggle.setAttribute("aria-checked",String(on))
+  toggle.classList.toggle("is-enabled",on)
+ }
+ return {set,read:()=>on,close}
+}
+
 const preferenceSections=[]
 function preferenceHeader(root,title,resetClass,reset,translate){
  const head=el(root,"xr-pref-head sv-group-head")
@@ -1449,8 +1502,8 @@ preferenceSections.push({
      if(approvalVersion!==p.version)confirm.checked=false
      approvalVersion=p.version
      warning.hidden=false
-     detail.textContent=t("有 "+newConflicts+" 道题会重名。我已了解，重名期间会暂停打卡，保留新规则将清除这些题的打卡和单题免背记录。",
-      newConflicts+" questions will conflict. I understand that reviews will be paused for duplicates and keeping these rules will clear their marks and individual exclusions.")
+     detail.textContent=t("有 "+newConflicts+" 道题会重名。我已了解，重名期间会暂停打卡，原有记录仍会保留。",
+      newConflicts+" questions will conflict. I understand that duplicate questions will pause while their existing reviews are retained.")
     }
    }
    validate()
@@ -1606,17 +1659,19 @@ preferenceSections.push({
   }
   const sections=text(t("跳过小节","Skipped sections"),"xr-omit-sections",t("小节标题，用逗号分隔","Section headings, separated by commas"))
   const files=text(t("忽略文件","Ignored files"),"xr-omit-files",t("文件名关键词，用逗号分隔","Filename keywords, separated by commas"))
-  const values=()=>({omitSections:sections.value.trim(),omitFiles:files.value.trim()})
+  const sync=titleSyncControl(root,p,t,()=>form.refreshScope())
+  const values=()=>({syncByTitle:sync.read(),omitSections:sections.value.trim(),omitFiles:files.value.trim()})
   const changed=()=>Object.entries(values()).some(([key,value])=>initial[key]!==value)
   form.scope=values
   function load(options){
+   sync.set(options.syncByTitle)
    sections.value=options.omitSections
    files.value=options.omitFiles
   }
   load(saved||initial)
   sections.oninput=files.oninput=()=>form.refreshScope()
   return {snapshot:()=>({...values(),omitSections:sections.value,omitFiles:files.value}),valid:()=>true,
-   changed,reindex:true,apply:patch=>Object.assign(patch,values())}
+   changed,dispose:sync.close,reindex:true,apply:patch=>Object.assign(patch,values())}
  }
 })
 
@@ -1753,7 +1808,7 @@ module.exports=class Study extends Plugin{
   setupGuide(this)
   if(!stored.decks&&!stored.options?.first&&this.guideLang==="en")this.s.options.first="Main"
   setupGroups(this.s)
-  this.seq=0;this.raw=new Map();this.items=[];this.idx=new Map();this.version=0;this.queue=Promise.resolve()
+  this.indexed=false;this.seq=0;this.raw=new Map();this.items=[];this.idx=new Map();this.version=0;this.queue=Promise.resolve()
   this.document=this.app.workspace.containerEl?.ownerDocument||globalThis.document
   const w=this.app.workspace,v=this.app.vault,cache=this.app.metadataCache
   this.registerStudyView()
@@ -2244,11 +2299,24 @@ module.exports=class Study extends Plugin{
   if(this.dead)return
   this.items=[...this.idx.values()].filter(c=>c.qs.length)
   this.version++
+  this.sharedTitles=null
+  if(this.s.options.syncByTitle){
+   this.sharedTitles=titleGroups(this).grouped
+   if(useLowestMarks(this.s,this.sharedTitles))this.persist()
+  }
+  this.refreshSyncNotice?.()
   this.paint()
   this.redraw?.()
  }
  group(c){return c.def}
  mark(q){return q.conflict?0:(this.s.marks[q.key]??0)}
+ setMark(q,next){
+  if(!this.valid(q)||q.conflict||this.skipped(q)||!Number.isInteger(next)||next<0||next>3)return
+  const peers=this.sharedTitles?.get(q.syncTitle)
+  this.s.marks[q.key]=next
+  if(peers?.some(row=>row.key===q.key))for(const row of peers)this.s.marks[row.key]=next
+  this.save()
+ }
  schedule(){
   if(!this.dead&&this.studyVisible!==false&&!this.frame)this.frame=this.document?.defaultView?.requestAnimationFrame?.(()=>{
    this.frame=null
@@ -2288,9 +2356,16 @@ module.exports=class Study extends Plugin{
    if(reindex){
     const old=legacyByFile(draft)
     let count=0
+    const analyzed=[]
     for(const [path,x] of this.raw){
      const note=analyse({path},x.list,draft,old)
+     analyzed.push(note)
      if(note.def)for(const q of note.qs)if(!this.skipped(q,draft))count++
+    }
+    if(draft.options.syncByTitle){
+     const {grouped,incomplete}=titleGroups(this,analyzed,draft)
+     if(patch.syncByTitle&&!this.s.options.syncByTitle&&incomplete)throw Object.assign(Error("Index pending"),{code:"INDEX_PENDING"})
+     useLowestMarks(draft,grouped)
     }
     if(review==="start"){
      const before=matchingRules(this.s.options)
@@ -2498,7 +2573,7 @@ module.exports=class Study extends Plugin{
    title.textContent=t("恢复上一次的识别规则？","Restore the previous matching rules?")
    const preview=this.previewMatching(before,{},true)
    detail.textContent=t("恢复后应背 "+preview.total+" 题。其他设置保持不变。","You’ll have "+preview.total+" questions to review. Your other settings will stay the same.")
-   if(preview.newConflicts)detail.textContent+=t("其中 "+preview.newConflicts+" 道题会重名，相关打卡和单题免背记录将被清除。"," This will clear reviews and individual exclusions for "+preview.newConflicts+" conflicting questions.")
+   if(preview.newConflicts)detail.textContent+=t("其中 "+preview.newConflicts+" 道题会重名，重名期间会暂停打卡。"," This will pause reviews for "+preview.newConflicts+" conflicting questions.")
   }else{
    title.textContent=dismiss?t("保留新规则并关闭提示？","Keep the new rules and close this message?"):t("确认保留新的识别规则？","Keep these matching rules?")
    detail.textContent=lost?t("确认后，因重名移除的 "+lost+" 条打卡或免背记录将无法恢复。","The "+lost+" review or exclusion records removed because of duplicate questions will be permanently deleted."):
@@ -2805,7 +2880,7 @@ module.exports=class Study extends Plugin{
   if(!off)colors.forEach((color,j)=>{
    const b=btn(wrap,k>j?"✓":"",k===j+1?t("撤销第 "+k+" 次","Undo review "+k):t("记为 "+(j+1)+" 次","Mark review "+(j+1)),()=>{
     if(!this.valid(q)||this.skipped(q)||this.mark(q)!==k)return
-    this.s.marks[q.key]=nextRound(k,j+1);this.save()
+    this.setMark(q,nextRound(k,j+1))
    })
    b.style.setProperty("--xr-color",color);b.setAttribute("aria-pressed",String(k>j))
   })

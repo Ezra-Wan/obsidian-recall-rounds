@@ -829,3 +829,14 @@ body .sv-panel .sv-ops button.sv-mistakes{padding-inline-start:1px}
 .xr-dialog .xr-folder-line .xr-folder-arrow:hover{background:var(--background-modifier-hover);color:var(--text-normal)}
 .xr-dialog .xr-note-stat{white-space:nowrap;font-variant-numeric:tabular-nums}
 .xr-dialog .xr-leaf{padding-block:7px}
+
+.sv-prefs .xr-sync-line{position:relative;grid-template-columns:minmax(0,1fr) auto}
+.sv-prefs .xr-sync-line .xr-pref-label{display:flex;align-items:center;gap:5px}
+.sv-prefs .xr-sync-line .xr-pref-control{justify-content:flex-end}
+body .sv-prefs button.xr-sync-info{display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--text-muted);width:24px;height:24px;border:none;background:none;box-shadow:none;padding:0;cursor:help}
+body .sv-prefs button.xr-sync-info:is(:hover,:focus-visible,[aria-expanded=true]){color:var(--text-normal);background:var(--background-modifier-hover)}
+.xr-sync-info svg{width:15px;height:15px}
+.sv-prefs .xr-sync-tip[hidden]{display:none}
+.sv-prefs .xr-sync-tip{position:absolute;inset-block-start:calc(100% + 4px);inset-inline-start:0;z-index:10;box-sizing:border-box;width:max-content;max-width:min(100%,34em);padding:9px 12px;line-height:1.55;font-size:var(--font-ui-small,13px);border-radius:var(--radius-m,8px);background:var(--background-primary);color:var(--text-normal);box-shadow:var(--shadow-s,0 2px 10px #0002);border:1px solid var(--background-modifier-border)}
+.sv-prefs .xr-sync-count{color:var(--text-muted);font-variant-numeric:tabular-nums}
+.sv-prefs .xr-sync-line button.xr-sync-switch {box-shadow:none;border:0;padding:0;min-width:0}
