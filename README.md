@@ -6,7 +6,11 @@ Obsidian 背题 · Practice long answers in your Obsidian notes. Draw a question
 
 ## Import your own material
 
-In this development build, open **Settings → Learn → Copy AI question import prompt** or search for `AI` in the command palette. Send the copied prompt and the source file to your chosen AI. Save the returned `.md` in the suggested location and check the counts and unresolved questions. The plugins only copy text. You choose which files to share.
+In the development build, search for `Learn` in the command palette and choose **Import questions**. Pick a Markdown file or paste text, check the preview, then choose **Import** to create a new note. Existing files keep their names and contents. Use **Check current note** for a note that is already in the vault.
+
+**Checks appear only on notes in a review group.** Choose **Add to group** after importing or press `Alt+G` in an existing note. Removing a note from its last group hides the checks and editing controls. Its reviews are available again if you add the note back.
+
+For a PDF or a scan, choose **Copy AI import prompt**. Send the text and the source to an assistant of your choice, then import its Markdown. The plugin only copies the prompt. Check the returned questions and answers against the source. The preview cannot detect omissions or verify the answers.
 
 For an assistant with local file access, you can also say this.
 
@@ -20,11 +24,9 @@ The guide and shared Learn panel are in this development branch. The 3.3.0 downl
 
 ## Start with one note
 
-With the [development build](#install-or-update), run **Quick guide · Open Space example** from the command palette. A new Space note starts with a four-step guide. Select **Try it** to practice without changing your review history.
+With the [development build](#install-or-update), open the Space example from the command palette. Press `Alt+G` to add the note to a group. Three of its five questions match the default rules.
 
-Use `Alt+G` to add the example note to a review group. Three of its five questions match the default rules. Choose **Show answer** to check your recall.
-
-Or paste this into a note of your own.
+You can also paste the following into a note and press `Alt+G` to choose a group.
 
 ```markdown
 ### Why do we see the same side of the Moon from Earth?
@@ -74,7 +76,7 @@ Mercury.
 
 **Choose what counts.** Right-click a question to skip it, an H2 to skip a section, or a file to manage the entire note. A whole-note choice takes priority over sections, and a section choice takes priority over individual questions. Switch back to individual settings to bring back your earlier choices.
 
-**Review the same note in two groups.** Click the group name in Learn, then **Group this note**, or press `Alt+G`. The same question shares its checks across groups. The three colors in each progress bar show how many questions have at least one, two, or three checks. You can change the size, shape, and colors under **Appearance**.
+**Review the same note in two groups.** Click the group name in Learn, then **Group this note**, or press `Alt+G`. The same question shares its checks across groups. Click the count beside a group to see its notes and the progress for each pass. The three colors in each progress bar show how many questions have at least one, two, or three checks. You can change the size, shape, and colors under **Appearance**.
 
 ## Install or update
 
@@ -88,13 +90,14 @@ Requires **Obsidian desktop 1.7.2 or later**.
 
 ## What happens to my progress?
 
-Checks live in `.obsidian/plugins/xigai-mirror/data.json`. Checking a box leaves the Markdown untouched. The plugin indexes Markdown locally across the vault, even when you choose groups manually. It doesn’t send your notes to a server. It reads your Obsidian hotkey settings to display assigned keys.
+Checks live in `.obsidian/plugins/xigai-mirror/data.json`. Checking a box leaves the Markdown untouched. The plugin looks for eligible notes locally. Only grouped notes participate in review counts, random draws, and title sync. It doesn’t send your notes to a server. It reads your Obsidian hotkey settings to display assigned keys.
 
-- **Edit in reading view.** The note icon opens a margin note saved to the Markdown file as a foldable callout. Hover over an answer or use its context menu to edit it. Right-click between questions to insert one, or hover at the bottom left to append a new question. The plugin checks the current text before saving.
+- **Edit in reading view.** The note icon opens a margin note saved to the Markdown file as a foldable callout. Hover over an answer or use its context menu to edit it. Right-click between questions to insert one, or hover at the bottom left to append a new question. The plugin checks the title and neighboring questions, then patches the edited text. If the same paragraph has changed or the question cannot be located safely, copy your draft before reopening the editor.
 - **Titles and reviews.** Numbers are part of a title. Inserting a question leaves other titles alone. Changing an answer preserves reviews. A renamed section may offer to keep checks when the prompts, order and hierarchy still match. You can restore individual checks manually.
 - **Disable matching.** Toggle any heading level or turn off heading or prefix matching. The Learn banner lets you keep or restore the rules. Inactive formats retain their notes and review history.
 - **Missing notes.** Open the missing file in the group and select an ungrouped note with a matching outline to restore its memberships and reviews.
-- **Matching titles.** Reviews are independent by default. Ambiguous duplicates within one section pause until they can be distinguished. With **Sync reviews for matching titles** on, matching titles in all active review groups in the current vault share the lowest count, including zero. Answers may differ. Hover or click the information icon for the number affected. Turning the setting off keeps the current counts and stops future sharing.
+- **Matching titles.** Reviews are independent by default. Ambiguous duplicates within one section pause until they can be distinguished. With **Sync reviews for matching titles** on, matching titles in all active review groups in the current vault share the lowest count, including zero. Answers may differ. Hover or click the information icon for the number affected.
+- **Restore reviews.** When you turn on sync, Learn offers a choice that remains available across restarts. **Restore reviews** turns off sync and restores the previous counts for the affected questions, including undoing any new checks on those questions. Other questions keep their progress. **Keep sync** discards this backup. Turning sync off after that leaves the current counts in place.
 - **Deleting a group** keeps progress by default. You can also erase the checks for notes used only by that group. Notes shared with other groups keep their checks. The notes themselves and skip preferences are preserved.
 
 If something goes wrong, [open an issue](https://github.com/Ezra-Wan/obsidian-recall-rounds/issues) with a short invented example, your Obsidian version, and what you expected to happen. Please keep your vault and `data.json` private. They can contain paths, headings, and question text.
