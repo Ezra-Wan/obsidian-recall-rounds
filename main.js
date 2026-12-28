@@ -478,13 +478,16 @@ function renderQuestionEdit(note,q,values,lang){
    if(text.trim())lines.splice(remark.start+1,remark.end-remark.start-1,...quoteRemark(text))
    else{
     let from=remark.start,to=remark.end
-    if(from>q.line+1&&!lines[from-1].trim())from--
+    if(from>q.line+1&&lines[from-1]==="")from--
+    else if(from===q.line+1&&lines[to]===""&&to+1<lines.length)to++
     lines.splice(from,to-from)
    }
   }else if(text.trim()){
    const heading=lang==="en"?"> [!note]- Recall notes":"> [!note]- 背诵备注"
-   const add=["",heading,...quoteRemark(text)]
+   // Keep the original gap after the title when the remark is later removed.
+   const add=[heading,...quoteRemark(text)]
    if(lines[q.line+1]?.trim())add.push("")
+   else add.unshift("")
    lines.splice(q.line+1,0,...add)
   }
  }
@@ -508,17 +511,30 @@ async function writeChecked(p,snapshot,edited){
  ensureCurrent(note.rev)
  const editors=(workspace.getLeavesOfType?.("markdown")||[]).map(leaf=>leaf.view)
   .filter(v=>v.file===file&&v.getMode?.()==="source"&&v.editor?.getValue).map(v=>v.editor)
+ const before=note.rev
+ let first=0,last=0
+ while(first<before.length&&first<edited.length&&before[first]===edited[first])first++
+ while(last<before.length-first&&last<edited.length-first&&before[before.length-1-last]===edited[edited.length-1-last])last++
+ const end=before.length-last,fragment=edited.slice(first,edited.length-last)
  if(editors.length){
   for(const editor of editors)ensureCurrent(editor.getValue())
-  const editor=editors[0],before=note.rev
-  let first=0,last=0
-  while(first<before.length&&first<edited.length&&before[first]===edited[first])first++
-  while(last<before.length-first&&last<edited.length-first&&before[before.length-1-last]===edited[edited.length-1-last])last++
-  editor.replaceRange(edited.slice(first,edited.length-last),editor.offsetToPos(first),editor.offsetToPos(before.length-last))
+  const editor=editors[0]
+  editor.replaceRange(fragment,editor.offsetToPos(first),editor.offsetToPos(end))
  }else{
   await vault.process(file,current=>{
    ensureCurrent(current)
-   return current.includes("\r\n")?edited.replace(/\n/g,"\r\n"):edited
+   if(current===before)return edited
+   // Map normalized offsets back to disk. A pasted section may have different line endings.
+   let start=first,stop=end
+   for(const match of current.matchAll(/\r\n/g)){
+    if(match.index>=stop)break
+    if(match.index<start)start++
+    stop++
+   }
+   const line=current.lastIndexOf("\n",start-1)
+   const adjacent=line>=0?line:current.indexOf("\n",start)
+   const change=current[adjacent-1]==="\r"?fragment.replace(/\n/g,"\r\n"):fragment
+   return current.slice(0,start)+change+current.slice(stop)
   })
  }
 }

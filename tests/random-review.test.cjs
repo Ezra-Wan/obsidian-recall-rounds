@@ -640,6 +640,17 @@ test("editing plain answers and folded answers leaves the next question, notes, 
  await saveQuestionEdit(other.p,other.snapshot(0),{answer:"新内容\n\n原因"})
  assert.equal(other.source(),"Q：测试\n\n> [!tip]- 展开答案\n> 新内容\n>\n> 原因\n\n### 下一题\n另外的内容")
 })
+test("editing an answer in mixed line endings preserves untouched Markdown byte for byte",async()=>{
+ for(const [near,far] of [["\r\n","\n"],["\n","\r\n"]]){
+  const original="## 节"+far+"### 一"+near+"旧答案"+near+near+"### 二"+far+"二的答案"+far
+  const f=await writerFixture(original)
+  await saveQuestionEdit(f.p,f.snapshot(0),{answer:"新答案\n下一段"})
+  assert.equal(f.source(),original.replace("旧答案","新答案"+near+"下一段"))
+  await saveQuestionEdit(f.p,f.snapshot(0),{remark:"提醒"})
+  await saveQuestionEdit(f.p,f.snapshot(0),{remark:""})
+  assert.equal(f.source(),original.replace("旧答案","新答案"+near+"下一段"))
+ }
+})
 test("editing a stale note, concurrent manual change and a failed write leave the original intact",async()=>{
  const f=await writerFixture("### 题目\n答案")
  const shot=f.snapshot(0)
