@@ -390,7 +390,7 @@ test("upgrade pins existing group memberships once and ignores future notes in o
 
 test("title sharing applies the minimum across decks, including zero and differing answers",async()=>{
  const notes={
-  "A.md":"## A\n### 1、特点（P5）\n答案一\n### 单独",
+  "A.md":"## A\n### 特点\n答案一\n### 单独",
   "B.md":"## B\n### 特点\n不同答案",
   "C.md":"### 特点\n未入组",
   "D.md":"### 特点\n免背",
@@ -650,22 +650,22 @@ test("editing a stale note, concurrent manual change and a failed write leave th
  await assert.rejects(insertQuestion(f.p,shot,"新题","答案"),/read-only/)
  assert.equal(f.source(),"### 题目\n我手动改过了")
 })
-test("insert after 3 renumbers later questions in this section only and keeps the original checks and remarks",async()=>{
+test("inserting an unnumbered title preserves all other titles, answers, checks and remarks",async()=>{
  for(const sep of ["、",". ","）"]){
   const a="## 第一节\n### 3"+sep+"原题\n答案三\n\n",b="### 4"+sep+"下题\n\n> [!note]- 背诵备注\n> 我写的\n\n4、答案列表\n\n",c="## 第二节\n### 1"+sep+"另一题\n另外的答案\n"
   const f=await writerFixture(a+b+c),q=f.questions()[1]
   f.p.s.marks[q.key]=2
   await insertQuestion(f.p,f.snapshot(0),"补题","补充答案")
   assert.match(f.source(),/补题\n\n补充答案/)
-  assert.ok(f.source().includes("### 4"+sep+"补题"))
-  assert.ok(f.source().endsWith(b.replace("### 4","### 5")+c))
+  assert.ok(f.source().includes("### 补题"))
+  assert.ok(f.source().endsWith(b+c))
   assert.deepEqual(f.questions().map(q=>f.p.mark(q)),[0,0,2,0])
   assert.equal(f.snapshot(2).values.remark,"我写的")
   assert.equal(f.snapshot(1).values.remark,"")
  }
 })
 test("new questions follow configured headings and custom prefixes without hidden IDs",async()=>{
- for(const [rule,expected] of [[{levels:[4],prefixes:[]},"#### 1、标题"],[{levels:[],prefixes:["背："]},"背： 1、标题"]]){
+ for(const [rule,expected] of [[{levels:[4],prefixes:[]},"#### 标题"],[{levels:[],prefixes:["背："]},"背： 标题"]]){
   const f=await writerFixture("",{matching:rule,autoGroup:1})
   const snapshot={file:f.file,note:{path:f.path,rev:"",entries:[],qs:[]}}
   await insertQuestion(f.p,snapshot,"标题","答案")
@@ -686,4 +686,51 @@ test("when an editor is active, only the intended range is replaced and no older
  assert.equal(current,"### 题\nnew answer\n### 另一题\nbody")
  assert.equal(last.text,"new")
  assert.equal(f.source(),"### 题\nold answer\n### 另一题\nbody")
+})
+
+test("verbatim numbers, parentheses, decimals and titles without numbers stay distinct across groups",async()=>{
+ const f=await writerFixture("## 章节\n### 277、主要特点\n甲\n### 156、主要特点\n乙\n### （三）主要特点\n丙\n### 主要特点\n丁",
+   {autoGroup:1,syncByTitle:true})
+ assert.equal(titleGroups(f.p).affected,0)
+ for(const [i,q] of f.questions().entries())f.p.setMark(q,i%3+1)
+ const before=f.source().split("### 156")[1]
+ await insertQuestion(f.p,f.snapshot(0),"3.14514.（乙）、原题","新答案")
+ assert.ok(f.source().includes("### 3.14514.（乙）、原题\n\n新答案"))
+ assert.equal(f.source().split("### 156")[1],before)
+ assert.deepEqual(f.questions().map(q=>f.p.mark(q)),[1,0,2,3,1])
+ assert.equal(titleGroups(f.p).affected,0)
+})
+test("a single former unnumbered title upgrades once, ambiguous and ordinary titles cannot steal a mark",async()=>{
+ for(const ambiguous of [false,true]){
+  const path="旧题.md",key=JSON.stringify([path,"q",[],"主要特点",3])
+  const {p,qs}=await fixture({[path]:"### 277、主要特点\n甲"+(ambiguous?"\n### 156、主要特点\n乙":"")},{marks:{[key]:2},groups:{[path]:1}})
+  p.beginManualGroups(structuredClone(p.s));p.reindex()
+  assert.equal(p.mark(qs(path)[0]),ambiguous?0:2)
+  if(ambiguous){
+   assert.equal(p.mark(qs(path)[1]),0)
+   assert.deepEqual(p.s.unmatched,[["marks",key,2]])
+  }
+  const state=structuredClone(p.s)
+  p.reindex()
+  assert.deepEqual(p.s,state)
+ }
+})
+test("turning off a heading level hides only those questions and a rule restore recovers the checks",async()=>{
+ const path="test.md",text="### 277、原问题\n正文\n\nQ：另一题\n答案"
+ const {p,qs}=await fixture({[path]:text},{groups:{[path]:1}})
+ p.beginManualGroups({});p.reindex()
+ p.s.marks[qs(path)[0].key]=3
+ p.queue=Promise.resolve();p.saveData=async()=>{}
+ const before=structuredClone(p.s.marks)
+ await p.savePreferences({matching:{levels:[],prefixes:["Q："]}},true,"start")
+ assert.deepEqual(qs(path).map(q=>q.title),["Q：另一题"])
+ assert.deepEqual(p.s.marks,before)
+ assert.equal(p.s.pendingRules.from,2);assert.equal(p.s.pendingRules.to,1)
+ await p.savePreferences({matching:p.s.pendingRules.before},true,"restore")
+ assert.equal(p.mark(qs(path)[0]),3)
+ await p.savePreferences({matching:{levels:[],prefixes:[]}},true,"start")
+ assert.equal(p.items.length,0)
+ await p.savePreferences({},false,"keep")
+ assert.equal(p.s.pendingRules,undefined)
+ assert.deepEqual(p.s.marks,before)
 })

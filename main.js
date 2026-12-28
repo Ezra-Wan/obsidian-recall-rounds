@@ -232,19 +232,19 @@ function analyse(file,list,s,old=legacyByFile(s)){
    const last=parents.at(-1)
    const scope=!level&&(last?.level===3||last?.question&&last.level>=4)?ancestry.slice(0,-1):ancestry
    const storageScope=!level&&last?.level===3?ancestry.slice(0,-1):ancestry
-   const id=canon(title,prefix)
-   row.syncTitle=id.replace(numberStart,"").trim()||id
+   const id=prefix?title.slice(prefix.length).trim():title
+   row.syncTitle=id
    row.hasRemark=!!list.remarked?.has(row.line)
    const group=JSON.stringify([path,"q",scope,id])
    // Separate persisted identities from the normalized titles used for conflicts.
-   row.base=JSON.stringify([path,"q",storageScope,level?canon(title,""):id,level||prefix])
+   row.base=JSON.stringify([path,"q",storageScope,level?title:id,level||prefix])
    if(old.has(path))append(byName,"v32:"+JSON.stringify([path,"q",storageScope,canon(title)]),row)
-   if(level===3)append(aliases,JSON.stringify([path,"q",scope,canon(title)]),row)
+   if(level===3)append(aliases,JSON.stringify([path,"q",scope,id]),row)
    append(bindings,row.base,row)
    append(byKey,group,row)
    append(byName,"q:"+id,row)
   }
-  if(level)parents.push({level,title:level===3?canon(title):title,question:!!row.base})
+  if(level)parents.push({level,title,question:!!row.base})
   entries.push(row)
  }
  function clear(field,key){
@@ -542,20 +542,6 @@ async function saveQuestionEdit(p,snapshot,values){
  await writeChecked(p,snapshot,edited)
  return edited
 }
-const numberStart=/^((?:第[ \t]*)?)(\d+)([ \t]*题[ \t]*[、:：.]?[ \t]*|[、)）．][ \t]*|\.(?!\d)[ \t]*)/
-function numberedLine(line,row,options){
- const head=line.match(/^ {0,3}(?:#{1,6}[ \t]+)?/)[0]
- const prefix=marker(line.slice(head.length),matchingRules(options).prefixes)
- const prefixLength=head.length+prefix.length
- const leading=prefixLength+line.slice(prefixLength).match(/^[ \t]*/)[0].length
- const m=numberStart.exec(line.slice(leading))
- if(!m)return null
- const start=leading+m[1].length
- const number=Number(m[2])
- if(!Number.isSafeInteger(number)||number>=Number.MAX_SAFE_INTEGER)throw Error("BAD_NUMBER")
- const format=n=>String(n).padStart(m[2].startsWith("0")?m[2].length:1,"0")
- return {number,label:n=>m[1]+format(n)+m[3],change:n=>line.slice(0,start)+format(n)+line.slice(start+m[2].length)}
-}
 function questionTemplate(p,q){
  const {levels,prefixes}=matchingRules(p.s.options)
  if(q?.level&&levels.includes(q.level))return "#".repeat(q.level)+" "
@@ -566,30 +552,15 @@ function questionTemplate(p,q){
  if(prefixes.length)return prefixes[0]+" "
  throw Error("NO_RULES")
 }
-function insertionPlan(p,snapshot,question,answer){
+async function insertQuestion(p,snapshot,question,answer){
  const {note,q,file}=snapshot,lines=note.rev.split("\n")
  question=question.trim();answer=revision(answer).trim()
  if(!question||/[\n\r]/.test(question))throw Error("EMPTY_PROMPT")
  const template=questionTemplate(p,q)
  const limit=q?.level||template.match(/^#+/)?.[0].length||3
- const isParent=r=>r.level>0&&r.level<limit
- const at=q?.line??lines.length
- const previous=note.entries.filter(r=>r.line<at&&isParent(r)).at(-1)?.line??-1
- const boundary=note.entries.find(r=>r.line>at&&isParent(r))?.line??lines.length
- const siblings=note.entries.filter(r=>r.base&&r.line>previous&&r.line<boundary&&(!r.level||r.level===limit))
  const insertion=q?note.entries.find(r=>r.line>q.line&&(r.base||r.level&&r.level<=limit))?.line??lines.length:lines.length
- const prior=siblings.filter(r=>r.line<insertion),after=siblings.filter(r=>r.line>=insertion)
- const numbered=r=>r&&numberedLine(lines[r.line],r,p.s.options)
- const last=numbered(prior.at(-1)),next=numbered(after[0])
- const n=last?last.number+1:next?.number??prior.length+1
- const label=(last||next)?.label(n)??n+"、"
- // Respect the source numbering style and do not touch answers, code, or later chapters.
- for(const row of after){
-  const number=numbered(row)
-  if(number)lines[row.line]=number.change(number.number+1)
- }
- const title=template+label+question
- const block=[title]
+ // The entire visible title belongs to the writer. Insert only the new lines.
+ const title=template+question,block=[title]
  if(answer)block.push("",answer)
  if(lines[insertion-1]?.trim())block.unshift("")
  if(insertion<lines.length&&lines[insertion]?.trim()||insertion===lines.length&&note.rev.endsWith("\n"))block.push("")
@@ -601,34 +572,324 @@ function insertionPlan(p,snapshot,question,answer){
  const index=before.filter(x=>x.line<insertion).length,fresh=rows[index]
  if(rows.length!==before.length+1||!fresh||fresh.conflict||fresh.excluded||
     parsed.rev.split("\n")[fresh.line]!==title||writingParts(parsed,fresh).answer.value.trim()!==answer)throw Error("INVALID_INSERT")
- const moves=[]
- for(let j=0;j<before.length;j++){
-  const old=before[j],next=rows[j+(j>=index?1:0)]
-  if(next.conflict&&!old.conflict)throw Error("INVALID_INSERT")
-  if(old.base===next.base)continue
-  const match=after.some(x=>x.line===old.line)&&next.syncTitle===old.syncTitle
-  if(!match||old.conflict||next.conflict)throw Error("INVALID_INSERT")
-  moves.push([old.base,next.base])
- }
- for(const field of ["marks","skip"]){
-  const map=p.s[field]
-  for(const [,to] of moves)if(Object.hasOwn(map,to)&&!moves.some(([from])=>from===to))throw Error("INVALID_INSERT")
- }
- return {edited,moves,parsed}
-}
-async function insertQuestion(p,snapshot,question,answer){
- const {edited,moves}=insertionPlan(p,snapshot,question,answer)
+ const remaining=rows.filter((_,i)=>i!==index)
+ if(before.some((row,i)=>row.base!==remaining[i].base||!row.conflict&&remaining[i].conflict))throw Error("INVALID_INSERT")
  await writeChecked(p,snapshot,edited)
- if(moves.length){
-  for(const field of ["marks","skip"]){
-   const map=p.s[field]
-   const pairs=moves.filter(([a])=>Object.hasOwn(map,a)).map(([a,b])=>[a,b,map[a]])
-   for(const [key] of pairs)delete map[key]
-   for(const [,key,v] of pairs)map[key]=v
-  }
-  p.persist()
- }
  return edited
+}
+
+// Former releases removed a leading number and trailing page references.
+// Upgrade a record once only, and only when it identifies a single live question.
+function upgradeTitleKeys(s,note,list){
+ if(!s.oldTitlePaths?.[note.path]||list.pending)return
+ const former=new Map()
+ for(const q of note.entries){
+  if(!q.base)continue
+  const [path,type,scope,,format]=JSON.parse(q.base)
+  const parents=scope.map(([n,title])=>[n,n===3?canon(title):title])
+  const key=JSON.stringify([path,type,parents,canon(q.title,q.level?"":format),format])
+  if(!former.has(key))former.set(key,[])
+  former.get(key).push(q.base)
+ }
+ for(const [key,candidates] of former){
+  if(candidates.length===1&&key===candidates[0])continue
+  for(const field of ["marks","skip"])for(const records of [s[field],s.pendingRules?.removed?.[field]]){
+   if(!records||!Object.hasOwn(records,key))continue
+   if(candidates.length===1&&!Object.hasOwn(records,candidates[0]))records[candidates[0]]=records[key]
+   else (s.unmatched??=[]).push([field,key,records[key]])
+   delete records[key]
+  }
+ }
+ delete s.oldTitlePaths[note.path]
+ if(!Object.keys(s.oldTitlePaths).length)delete s.oldTitlePaths
+ note.dirty=true
+}
+
+function editingLabel(p,kind){
+ const t=localText(p)
+ return kind==="insert"?t("插入题目","Insert question"):kind==="new"?t("新建题目","New question"):
+  kind==="answer"?t("修改答案","Edit answer"):t("备注","Note")
+}
+function writeForm(p,host,kind,shot,close){
+ const t=localText(p),creating=kind==="new"||kind==="insert",memo=kind==="remark"
+ host.classList.add("xr-write")
+ host.addEventListener("click",e=>e.stopPropagation())
+ host.addEventListener("mousedown",e=>e.stopPropagation())
+ host.addEventListener("contextmenu",e=>e.stopPropagation())
+ if(memo){
+  const head=el(host,"xr-write-head")
+  el(head,"",t("备注","Note"),"span")
+  const hide=keyboardButton(head,"xr-write-close","×",()=>{if(!busy)close(false)})
+  hide.setAttribute("aria-label",t("收起备注","Collapse note"))
+ }
+ const prompt=creating?getField(host,t("题目","Question"),t("题目","Question")):null
+ const area=el(host,"xr-write-text",null,"textarea")
+ area.placeholder=memo?t("写备注","Add a note"):t("答案","Answer")
+ area.setAttribute("aria-label",editingLabel(p,kind))
+ const initial=creating?"":shot.values[kind]
+ area.value=initial;area.rows=memo?2:5
+ const error=el(host,"xr-write-error");error.hidden=true;error.setAttribute("role","alert")
+ const buttons=el(host,"xr-write-buttons")
+ const cancel=keyboardButton(buttons,"xr-write-cancel",t("取消","Cancel"),()=>{if(!busy)close(false)})
+ const save=keyboardButton(buttons,"mod-cta xr-write-save",t("保存","Save"),()=>commit())
+ let busy=false
+ function fit(){
+  if(!area.isConnected)return
+  area.style.height="auto"
+  area.style.height=(memo?Math.max(54,area.scrollHeight+2):Math.min(Math.max(112,area.scrollHeight+2),Math.max(140,host.ownerDocument.defaultView.innerHeight*0.52)))+"px"
+ }
+ function update(){
+  const dirty=creating?!!prompt.value.trim():area.value!==initial
+  save.disabled=busy||!dirty
+  cancel.disabled=busy
+  buttons.hidden=memo&&!dirty
+  error.hidden=true
+  fit()
+ }
+ async function commit(){
+  if(busy||save.disabled)return
+  busy=true;save.disabled=cancel.disabled=area.disabled=true
+  if(prompt)prompt.disabled=true
+  try{
+   if(creating)await insertQuestion(p,shot,prompt.value,area.value)
+   else await saveQuestionEdit(p,shot,{[kind]:area.value})
+   close(true)
+  }catch(err){
+   busy=false;area.disabled=false
+   if(prompt)prompt.disabled=false
+   update()
+   error.textContent=err?.message==="STALE_NOTE"?t("原文已变化，未覆盖。请先复制修改的内容，再重新打开。","The note changed. Copy your draft before reopening."):
+    err?.message==="NO_RULES"?t("请先在背诵设置中选一种题目格式。","Enable a question format in review settings first."):
+    err?.message==="INVALID_INSERT"||err?.message==="CHANGED_QUESTIONS"?t("题目重复或内容会改变其他题，请核对后再保存。","Check for duplicate titles or changes to other questions."):
+    t("保存失败，修改内容仍在这里。","Could not save. Your draft is still here.")
+   error.hidden=false
+  }
+ }
+ area.oninput=update
+ if(prompt)prompt.oninput=update
+ host.onkeydown=e=>{
+  if(e.isComposing||e.keyCode===229)return
+  if(e.key==="Escape"&&!busy){e.preventDefault();e.stopPropagation();close(false)}
+  else if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();e.stopPropagation();commit()}
+  else if(e.key==="Enter"&&e.target===prompt){e.preventDefault();area.focus()}
+ }
+ update()
+ const focus=()=>{fit();(prompt||area).focus({preventScroll:true})}
+ host.ownerDocument.defaultView.requestAnimationFrame(focus)
+ return {area,fit,focus,dirty:()=>area.value!==initial||!!prompt?.value.trim()}
+}
+class WriteDialog extends (Modal||class{}){
+ constructor(p,kind,snapshot){super(p.app);this.p=p;this.kind=kind;this.snapshot=snapshot}
+ onOpen(){
+  this.modalEl.classList.add("xr-modal")
+  this.setTitle(editingLabel(this.p,this.kind))
+  writeForm(this.p,this.contentEl,this.kind,this.snapshot,()=>this.close())
+ }
+ onClose(){
+  if(this.p.dialog===this)this.p.dialog=null
+  this.contentEl.replaceChildren()
+ }
+}
+function openWriteDialog(p,kind,q=null,path=q?.path||p.app.workspace.getActiveFile?.()?.path){
+ if(p.dead||p.studyVisible===false||!path)return
+ const snapshot=q?makeEditSnapshot(p,q):newQuestionSnapshot(p,path)
+ if(!snapshot){if(Notice)new Notice(indexPendingMessage(p));return}
+ p.dialog?.close()
+ p.dialog=new WriteDialog(p,kind,snapshot)
+ p.dialog.open()
+}
+function newQuestionSnapshot(p,path){
+ const file=p.app.vault.getAbstractFileByPath(path),rec=p.raw.get(path)
+ if(file?.extension!=="md"||!rec||rec.failed||rec.list.pending||rec.list.rev==null)return
+ const note=p.idx.get(path)||{path,rev:rec.list.rev,entries:[],qs:[]}
+ return {file,note}
+}
+function addReadingActions(menu,p,q){
+ if(!q?.key||q.conflict||!p.valid(q))return
+ menu.addItem(i=>i.setTitle(editingLabel(p,"answer")).setIcon("pencil").onClick(()=>openWriteDialog(p,"answer",q)))
+ menu.addItem(i=>i.setTitle(editingLabel(p,"insert")).setIcon("list-plus").onClick(()=>openWriteDialog(p,"insert",q)))
+}
+
+// Work with the rendered siblings in place. Obsidian owns and recycles them.
+function readingBlock(h,sizer){
+ let current=h
+ while(current.parentElement&&current.parentElement!==sizer&&current.parentElement!==h.closest(".markdown-preview-view")){
+  if(current.parentElement.matches(".markdown-preview-section,.markdown-preview-sizer"))break
+  current=current.parentElement
+ }
+ return current
+}
+function resetReading(root){
+ for(const el of root.querySelectorAll(".xr-write-hover,.xr-create-here,.xr-gap-hit"))el.remove()
+ for(const el of root.querySelectorAll(".xr-answer-area,.xr-note-host,.xr-note-column,.xr-stretch,.xr-source-note,.xr-answer-parent")){
+  el.classList.remove("xr-answer-area","xr-note-host","xr-note-column","xr-stretch","xr-source-note","xr-answer-parent")
+  for(const key of ["--xr-reserve","--xr-margin-width"])el.style.removeProperty(key)
+ }
+}
+class ReadingMargin{
+ constructor(plugin,root){
+  this.p=plugin;this.root=root
+  this.panels=new Map()
+  const win=root.ownerDocument.defaultView
+  this.win=win
+  if(win.ResizeObserver){
+   this.size=new win.ResizeObserver(()=>this.schedule())
+   this.size.observe(root)
+  }
+  this.resized=()=>this.schedule()
+  win.addEventListener?.("resize",this.resized)
+ }
+ schedule(){
+  if(this.frame||!this.panels.size||this.p.dead)return
+  this.frame=this.win.requestAnimationFrame(()=>{
+   this.frame=null
+   if(this.root.isConnected&&!this.p.dead)this.layout()
+  })
+ }
+ dispose(){
+  resetReading(this.root)
+  this.size?.disconnect()
+  this.win.removeEventListener?.("resize",this.resized)
+  if(this.frame)this.win.cancelAnimationFrame(this.frame)
+  for(const item of this.panels.values())item.panel.remove()
+  this.panels.clear()
+ }
+ key(q){return q.key+(this.duplicates.has(q.key)?"\n"+q.line:"")}
+ setOpen(row,on){
+  const button=row.h.querySelector(".xr-note-link")
+  button?.setAttribute("aria-expanded",String(on))
+ }
+ close(key){
+  const item=this.panels.get(key)
+  if(!item)return
+  this.panels.delete(key)
+  this.setOpen(item.row,false)
+  this.size?.unobserve(item.panel)
+  item.panel.remove()
+  this.layout()
+ }
+ toggle(row){
+  const q=row.q,key=this.key(q),p=this.p
+  if(this.panels.has(key)){this.close(key);return}
+  const shot=makeEditSnapshot(p,q)
+  if(!shot){if(Notice)new Notice(indexPendingMessage(p));return}
+  const panel=el(row.block,"xr-margin-note",null,"aside")
+  panel.setAttribute("aria-label",q.title+" · "+editingLabel(p,"remark"))
+  const item={panel,row,shot}
+  this.panels.set(key,item)
+  item.form=writeForm(p,panel,"remark",shot,()=>this.close(key))
+  this.size?.observe(panel)
+  this.setOpen(row,true)
+  this.layout()
+ }
+ layout(){
+  const host=this.root
+  for(const item of host.querySelectorAll(".xr-note-host,.xr-note-column,.xr-stretch")){
+   item.classList.remove("xr-note-host","xr-note-column","xr-stretch")
+   item.style.removeProperty("--xr-reserve");item.style.removeProperty("--xr-margin-width")
+  }
+  for(const {row,panel,form} of this.panels.values()){
+   if(!panel.isConnected||!row.block.isConnected)continue
+   const first=row.block,width=first.getBoundingClientRect().width
+   const narrow=width<460
+   first.classList.add("xr-note-host")
+   panel.classList.toggle("xr-note-below",narrow)
+   if(!narrow){
+    const room=Math.min(316,Math.max(166,Math.floor(width*.36)))+"px"
+    for(const node of [first,...row.body]){
+     if(!node.isConnected)continue
+     node.classList.add("xr-note-column");node.style.setProperty("--xr-margin-width",room)
+    }
+   }
+   form.fit()
+   if(narrow)continue
+   const last=row.body.filter(el=>el.isConnected&&el.getClientRects().length).at(-1)||first
+   const gap=Math.ceil(panel.getBoundingClientRect().bottom-last.getBoundingClientRect().bottom)
+   if(gap>0){
+    const pad=parseFloat(this.win.getComputedStyle(last).paddingBottom)||0
+    last.classList.add("xr-stretch")
+    last.style.setProperty("--xr-reserve",Math.ceil(gap+pad+12)+"px")
+   }
+  }
+ }
+ refresh(c,rendered){
+  const p=this.p,root=this.root,sizer=root.querySelector(".markdown-preview-sizer")||root.querySelector(".markdown-preview-view")
+  if(!sizer)return
+  resetReading(root)
+  const rows=[],active=new Set(),duplicate=new Set(),seen=new Set()
+  for(const q of c.qs){
+   if(seen.has(q.key))duplicate.add(q.key)
+   seen.add(q.key)
+  }
+  this.duplicates=duplicate
+  for(const {h} of rendered){
+   const q=p.targets.get(h)?.row
+   if(!q?.key||q.conflict)continue
+   const block=readingBlock(h,sizer)
+   const row={q,h,block,body:[],toggle:()=>this.toggle(row)}
+   rows.push(row)
+   p.readingTargets.set(h,row)
+  }
+  const boundaries=new Set(rendered.map(({h})=>readingBlock(h,sizer)))
+  for(const row of rows){
+   const {q,h,block,body}=row
+   const key=this.key(q)
+   const stop=c.entries.find(r=>r.line>q.line&&(r.base||r.level&&r.level<=(q.level||3)))?.line??Infinity
+   let cursor=block.nextElementSibling
+   while(cursor){
+    if(cursor.matches(".xr-create-here,.mod-footer,.markdown-preview-pusher,.metadata-container,hr,.el-hr,.el-pre .xr-demo-guide"))break
+    const next=cursor.querySelector("h1,h2,h3,h4,h5,h6,.xr-qline")
+    const nextRow=p.targets.get(next)?.row
+    if(boundaries.has(cursor)&&(!nextRow||nextRow.line>=stop))break
+    const line=p.sourceLines.get(cursor)?.line
+    if(line!=null&&line>=stop)break
+    if(cursor.matches("h1,h2,h3,h4,h5,h6,.xr-qline")&&(!p.targets.get(cursor)?.row||p.targets.get(cursor).row.line>=stop))break
+    const callout=cursor.matches('.callout[data-callout="note"]')?cursor:cursor.querySelector('.callout[data-callout="note"]')
+    const caption=callout?.querySelector(".callout-title-inner")?.textContent.trim()
+    if(q.hasRemark&&!body.length&&/^(背诵备注|Recall notes?)$/i.test(caption||"")){
+     cursor.classList.add("xr-source-note")
+    }else if(!cursor.matches(".is-collapsed,.mod-header")&&!cursor.querySelector(".xr-demo-guide")){
+     body.push(cursor)
+    }
+    cursor=cursor.nextElementSibling
+   }
+   for(const part of body){
+    part.classList.add("xr-answer-area")
+    p.readingTargets.set(part,row)
+   }
+   const editAt=body.find(n=>n.getClientRects().length)||block
+   editAt.classList.add("xr-answer-parent")
+   const button=keyboardButton(editAt,"xr-write-hover","",()=>openWriteDialog(p,"answer",q))
+   button.title=editingLabel(p,"answer");button.setAttribute("aria-label",button.title)
+   if(setIcon)setIcon(button,"pencil");else button.textContent="✎"
+   const nextQ=c.qs[c.qs.indexOf(q)+1]
+   if(nextQ&&cursor&&boundaries.has(cursor)){
+    const gap=el(body.at(-1)||block,"xr-gap-hit",null,"span")
+    gap.title=editingLabel(p,"insert")
+    p.readingTargets.set(gap,row)
+   }
+   const item=this.panels.get(key)
+   if(item){
+    item.row=row
+    if(item.panel.parentElement!==block)block.appendChild(item.panel)
+    active.add(key)
+   }
+   this.setOpen(row,!!item)
+  }
+  for(const [key,item] of this.panels){
+   if(active.has(key))continue
+   if(item.form.dirty()&&item.shot.note.path===c.path)continue
+   this.close(key)
+  }
+  // The small end control exists only at the actual end, never at a virtual page boundary.
+  const last=rows.at(-1)
+  if(last&&last.q===c.qs.at(-1)){
+   const end=el(sizer,"xr-create-here")
+   const add=keyboardButton(end,"xr-new-question",editingLabel(p,"new"),()=>openWriteDialog(p,"new",null,c.path))
+   add.setAttribute("aria-label",editingLabel(p,"new"))
+  }
+  this.layout()
+ }
 }
 
 // Only the question outline is saved. Answers and line positions are never part of it.
@@ -1765,7 +2026,7 @@ preferenceSections.push({
   const initial=matchingRules(p.s.options)
   let draft=initial,timer,pending=false,approvalVersion
   const changed=()=>JSON.stringify(initial)!==JSON.stringify(draft)
-  const valid=()=>!pending&&!!(draft.levels.length||draft.prefixes.length)&&(warning.hidden||confirm.checked)
+  const valid=()=>!pending&&(warning.hidden||confirm.checked)
   const head=preferenceHeader(root,t("题目识别","Question matching"),"xr-match-reset",()=>load(matchingRules()),t)
   if(p.s.pendingRules){
    const review=keyboardButton(root,"xr-pending-hint",t("上一次规则更改尚未确认，点击查看","Review your previous change before editing the rules again"),()=>{
@@ -1792,10 +2053,21 @@ preferenceSections.push({
    b.setAttribute("aria-label",b.title)
    return b
   })
+  const pause=t("停用","Off")
+  const offLevels=keyboardButton(levels,"xr-choice xr-off-levels",pause,()=>{
+   for(const b of buttons)b.setAttribute("aria-pressed","false")
+   update()
+  })
+  offLevels.setAttribute("aria-label",t("停用标题识别","Disable heading matching"))
   const field=preferenceRow(root,line)
   field.classList.add("xr-prefix-control")
   const prefixes=el(field,"xr-prefixes",null,"input")
+  const prefixInput=el(field,"xr-prefix-input")
+  prefixInput.appendChild(prefixes)
+  const offPrefixes=keyboardButton(prefixInput,"xr-choice xr-off-prefixes",pause,()=>{prefixes.value="";update()})
+  offPrefixes.setAttribute("aria-label",t("停用前缀识别","Disable prefix matching"))
   if(p.s.pendingRules){
+   offLevels.disabled=offPrefixes.disabled=true
    prefixes.disabled=true
    for(const button of buttons)button.disabled=true
   }
@@ -1819,9 +2091,10 @@ preferenceSections.push({
    win.clearTimeout(timer)
    pending=false
    const empty=!draft.levels.length&&!draft.prefixes.length
-   count.classList.toggle("xr-match-empty",empty)
+   offLevels.setAttribute("aria-pressed",String(!draft.levels.length))
+   offPrefixes.setAttribute("aria-pressed",String(!draft.prefixes.length))
    warning.hidden=true
-   if(empty)count.textContent=t("请至少保留一种规则","Choose at least one rule")
+   if(empty)count.textContent=t("已停用 · 0 题","Disabled · 0 questions")
    else{
     const {total,conflicts,newConflicts}=p.previewMatching(draft,form.scope())
     count.textContent=t(total+" 题",total+" to review")+(conflicts?t(" · 重复 "+conflicts," · "+conflicts+" duplicates"):"")
@@ -2403,6 +2676,8 @@ module.exports=class Study extends Plugin{
  registerChoices(w){
   this.targets=new WeakMap()
   this.sourceLines=new WeakMap()
+  this.readingTargets=new WeakMap()
+  this.margins=new Map()
   this.registerMarkdownPostProcessor?.((el,ctx)=>{
    const section=ctx.getSectionInfo(el)
    if(!section)return
@@ -2412,6 +2687,7 @@ module.exports=class Study extends Plugin{
     const normalized=revision(section.text)
     rev=indexed===normalized?indexed:normalized
    }
+   this.sourceLines.set(el,{line:section.lineStart,rev,path:ctx.sourcePath})
    for(const h of el.querySelectorAll("h1,h2,h3,h4,h5,h6,p")){
     this.sourceLines.set(h,{line:section.lineStart,rev,path:ctx.sourcePath,
      locate:()=>ctx.getSectionInfo(el)})
@@ -2429,13 +2705,18 @@ module.exports=class Study extends Plugin{
    if(this.dead||this.studyVisible===false)return
    const t=e.target
    if(!t?.closest||t.closest("a,button,code,input,textarea")||t.ownerDocument.getSelection()?.toString())return
-   const node=t.closest("h1,h2,h3,h4,h5,h6,.xr-qline")
-   const rec=this.targets.get(node)
-   if(!rec)return
-   const options=this.choices(rec.c,rec.row)
-   if(!options.length)return
+   if(t.closest(".xr-margin-note,.xr-write,.internal-embed,.markdown-embed"))return
+   const h=t.closest("h1,h2,h3,h4,h5,h6,.xr-qline")
+   const rec=this.targets.get(h),part=t.closest(".xr-gap-hit,.xr-answer-area")
+   const attached=this.readingTargets.get(part)||this.readingTargets.get(h)
+   const q=attached?.q||rec?.row
+   const options=rec?this.choices(rec.c,rec.row):[]
+   const editable=q?.key&&!q.conflict&&this.valid(q)
+   if(!options.length&&!editable)return
    e.preventDefault();e.stopPropagation()
    const menu=new Menu()
+   if(editable)addReadingActions(menu,this,q)
+   if(editable&&options.length)menu.addSeparator?.()
    this.addChoices(menu,options)
    menu.showAtMouseEvent(e)
   }
@@ -2472,7 +2753,7 @@ module.exports=class Study extends Plugin{
  remapRecords(remap){
   let changed=false
   for(const [field,map] of this.recordMaps()){
-   const literal=["groups","folders","documents","pendingGroups","reviewNotes"].includes(field)
+   const literal=["groups","folders","documents","pendingGroups","reviewNotes","oldTitlePaths"].includes(field)
    for(const [key,value] of Object.entries(map)){
     const to=literal?remap(key):mapRecordPath(key,remap)
     if(key===to)continue
@@ -2493,7 +2774,7 @@ module.exports=class Study extends Plugin{
   return changed
  }
  *recordMaps(){
-  for(const field of ["groups","folders","documents","pendingGroups","reviewNotes","marks","skip","sections","legacySections"]){
+  for(const field of ["groups","folders","documents","pendingGroups","reviewNotes","oldTitlePaths","marks","skip","sections","legacySections"]){
    yield [field,this.s[field]||{}]
    const removed=this.s.pendingRules?.removed?.[field]
    if(removed)yield [field,removed]
@@ -2607,7 +2888,8 @@ module.exports=class Study extends Plugin{
    return
   }
   if(sameOutline(saved.rows,rows)){this.stopEdit(path);return}
-  if(this.changeRules||!this.document?.defaultView?.setTimeout){
+  const noLostMarks=!saved.rows.some(r=>this.s.marks[outlineKey(path,r)]>0)
+  if(this.changeRules||!this.document?.defaultView?.setTimeout||noLostMarks&&!this.s.options.syncByTitle){
    this.stopEdit(path)
    saved.rows=rows;c.dirty=true
    return
@@ -2685,6 +2967,16 @@ module.exports=class Study extends Plugin{
    }
    this.pinExisting=true
   }
+  if(!s.fullTitles){
+   for(const map of [s.marks,s.skip,...Object.values(s.pendingRules?.removed||{})]){
+    for(const key of Object.keys(map)){
+     let row
+     try{row=JSON.parse(key)}catch{continue}
+     if(row?.[1]==="q"&&row.length===5)(s.oldTitlePaths??={})[row[0]]=true
+    }
+   }
+   s.fullTitles=true
+  }
   s.reviewNotes??={}
   s.options.autoGroup=0
   s.folders={}
@@ -2701,6 +2993,7 @@ module.exports=class Study extends Plugin{
  }
  index(f,list,old){
   const c=analyse(f,list,this.s,old)
+  upgradeTitleKeys(this.s,c,list)
   this.pinPreviousGroup(f.path,c,list)
   this.watchOutline(c,list)
   // A duplicate resolved by editing the note must not acquire an old checkmark on undo.
@@ -3112,6 +3405,15 @@ module.exports=class Study extends Plugin{
    if(keys)command.hotkeys=keys.map(k=>({...k,modifiers:[...k.modifiers]}))
    this.addCommand(command)
   }
+  this.addCommand({id:"new-review-question",name:editingLabel(this,"new"),checkCallback:checking=>{
+   const file=this.app.workspace.getActiveFile?.()
+   if(!file||file.extension!=="md"||this.dead)return false
+   if(!checking){
+    if(this.studyVisible===false)this.toggleStudyView()
+    openWriteDialog(this,"new",null,file.path)
+   }
+   return true
+  }})
   this.groupCommands=new Map()
   this.refreshCommands()
  }
@@ -3370,13 +3672,25 @@ module.exports=class Study extends Plugin{
    })
    b.style.setProperty("--xr-color",color);b.setAttribute("aria-pressed",String(k>j))
   })
+  if(!off){
+   const note=btn(wrap,setIcon?"":"✎",t("备注","Note"),()=>{
+    if(!this.valid(q))return
+    const target=this.readingTargets?.get(note.closest?.(".xr-question"))
+    if(target)target.toggle()
+    else openWriteDialog(this,"remark",q)
+   })
+   note.className="xr-note-link"
+   note.classList.toggle("has-content",q.hasRemark)
+   note.setAttribute("aria-expanded","false")
+   if(setIcon)setIcon(note,"message-square-text")
+  }
   if(overall==null)btn(wrap,off?t("恢复","Restore"):"−",off?t("恢复此题","Include this question"):t("免背此题","Skip this question"),()=>{this.setQuestion(q,!off)}).classList.add("xr-skip")
  }
  paint(){
   if(this.dead||this.studyVisible===false)return
   this.obs.disconnect()
   const w=this.app.workspace
-  const watch=new Set()
+  const watch=new Set(),readingRoots=new Set()
   const sync=(p,cls,key,fn,before)=>{
    let node=p.querySelector(":scope > ."+cls)
    if(node?.xrKey===key)return
@@ -3409,7 +3723,7 @@ module.exports=class Study extends Plugin{
     let text=h.dataset.heading
     if(!text){
      const copy=h.cloneNode(true)
-     copy.querySelectorAll(".xr-inline,.xr-section-count,.heading-collapse-indicator,.heading-copy-link").forEach(n=>n.remove())
+     copy.querySelectorAll(".xr-inline,.xr-section-count,.heading-collapse-indicator,.heading-copy-link,.xr-margin-note,.xr-write-hover,.xr-gap-hit").forEach(n=>n.remove())
      text=copy.textContent
     }
     const title=tidy(text),level=h.tagName==="SPAN"?0:Number(h.tagName[1]),match=level+" "+title
@@ -3440,6 +3754,14 @@ module.exports=class Study extends Plugin{
     h.classList.toggle("xr-dim",!!(g&&q&&(this.mark(q)||this.skipped(q))))
     sync(h,"xr-inline",g&&q?JSON.stringify([q.key,q.line,signature,this.mark(q),this.skipped(q),this.overall(q)]):null,p=>this.controls(p,q))
    }
+   if(g&&c.qs.length&&this.margins&&root.querySelector?.(".markdown-preview-view")){
+    readingRoots.add(root)
+    if(!this.margins.has(root))this.margins.set(root,new ReadingMargin(this,root))
+    this.margins.get(root).refresh(c,rendered)
+   }
+  }
+  for(const [root,margin] of this.margins||[])if(!readingRoots.has(root)){
+   margin.dispose();this.margins.delete(root)
   }
   for(const r of watch)this.obs.observe(r,{childList:true,subtree:true})
  }
@@ -3462,7 +3784,10 @@ module.exports=class Study extends Plugin{
   win?.cancelAnimationFrame?.(this.frame)
   this.frame=null
   this.targets=new WeakMap()
+  this.readingTargets=new WeakMap()
   this.obs.disconnect()
+  for(const margin of this.margins?.values()||[])margin.dispose()
+  this.margins?.clear()
   for(const doc of this.reviewDocuments()){
    doc.querySelectorAll(".xr-inline,.xr-head,.xr-badge,.xr-section-count,.xr-totals")
     .forEach(e=>{if(!e.closest(".cm-editor"))e.remove()})
