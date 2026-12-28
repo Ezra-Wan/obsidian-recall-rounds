@@ -1669,7 +1669,6 @@ function recallLesson(language){
     hints:en?['The round R on the left','The crossing arrows','Recall it first','One check per review']:['左侧栏的圆形 R','组名旁的交叉箭头','先想一遍，再核对','每背一遍，勾一格'],
     panel({rect,text,icon,fg,muted}){
       icon(22,46,'M3 5c4-1 6 0 9 2 3-2 6-3 9-2v14c-3-1-6 0-9 2-3-2-6-3-9-2ZM12 7v14');
-      text(46,60,en?'Review groups':'背诵组',14,muted,600);
       text(324,60,en?'+ New group':'+ 新建组',13,muted,500,'end');
       text(22,97,en?'Space':'随手背',16,fg,600);
       icon(82,84,'M6 9l6 6 6-6',muted,15);
@@ -5436,8 +5435,11 @@ function studyTools(root,icons){
   };
   const section=(title,id)=>{
     const row=el(root,'sv-kind');
-    if(id)icon(row,id);
-    el(row,'sv-kind-name',title,'strong');
+    if(id){
+      const mark=icon(row,id);
+      mark.title=title;
+      row.setAttribute('role','group');row.setAttribute('aria-label',title);
+    }else el(row,'sv-kind-name',title,'strong');
     return row;
   };
   function progress(name,done,total,action,tip,green=false,details=null){

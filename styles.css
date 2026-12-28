@@ -638,9 +638,9 @@ body .sv-prefs input[type=color]{margin:0;cursor:pointer;width:22px;height:22px;
 .sv-panel .sv-symbol,.sv-prefs .sv-symbol{display:inline-flex;justify-content:center;align-items:center;flex:none}
 .sv-panel .sv-symbol svg,.sv-prefs .sv-symbol svg{width:16px;height:16px;stroke-width:1.85}
 .sv-panel .sv-kind>.sv-symbol{
-  color:var(--accent,var(--text-muted));margin-inline-end:2px;pointer-events:none
+  color:var(--accent,var(--text-muted));margin-inline-end:2px;cursor:default
 }
-.sv-panel .sv-kind>.sv-symbol svg{width:15px;height:15px;stroke-width:1.8}
+.sv-panel .sv-kind>.sv-symbol svg{width:17px;height:17px;stroke-width:1.9;pointer-events:none}
 .sv-panel .sv-tail{margin-inline-start:auto}
 .sv-panel .sv-grow,.sv-prefs .sv-grow{flex:1 1 auto;min-width:0}
 .sv-panel .sv-label,.sv-panel .sv-bank-static{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:start}
