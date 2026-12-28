@@ -35,9 +35,11 @@ const canon=(s,prefix="Q：")=>{
 const revision=text=>text.includes("\r")?text.replace(/\r\n/g,"\n"):text
 // A paired quiz block belongs to the choice exercise. Keep original line
 // numbers, including when the metadata cache is not ready. No peer is needed.
+const remarkHeading=/^ {0,3}>[ \t]?\[!note\][-+]?[ \t]+(?:背诵备注|Recall notes?)[ \t]*$/i
+const quoteLine=/^ {0,3}>[ \t]?/
 const quizBoundary=/^<!--\s*(\/?)\s*quiz\s*-->$/i
 function quizLineMask(text){
- if(!text.includes("<!--")&&!text.includes("%%"))return null
+ if(!text.includes("<!--")&&!text.includes("%%")&&!/\[!note\]/i.test(text))return null
  const lines=text.split(/\r?\n/),ignore=new Uint8Array(lines.length)
  let yaml=false,fence="",comment="",first=-1,depth=0
  for(let i=0;i<lines.length;i++){
@@ -54,6 +56,10 @@ function quizLineMask(text){
   if(comment){
    if(line.includes(comment)&&!quizBoundary.test(line))comment=""
    ignore[i]=1;continue
+  }
+  if(remarkHeading.test(lines[i])){
+   while(i<lines.length&&quoteLine.test(lines[i]))ignore[i++]=1
+   i--;continue
   }
   const code=/^(\x60{3,}|~{3,})/.exec(line)
   if(code){fence=code[1];ignore[i]=1;continue}
@@ -88,6 +94,10 @@ function headers(text,cache,options){
  // source line, ambiguous labels must never acquire another row's checkbox.
  if(ignored&&out.length<parsed.length){
   out.quizLabels=new Set(parsed.filter(h=>ignored[h.position.start.line]).map(h=>h.level+" "+tidy(h.heading)))
+ }
+ if(/\[!note\]/i.test(text)){
+  const lines=text.split(/\r?\n/)
+  out.remarked=new Set(out.filter(h=>findRemark(lines,h.position.start.line)).map(h=>h.position.start.line))
  }
  out.rev=revision(text)
  out.prefixes=JSON.stringify(prefixes)
@@ -223,7 +233,8 @@ function analyse(file,list,s,old=legacyByFile(s)){
    const scope=!level&&(last?.level===3||last?.question&&last.level>=4)?ancestry.slice(0,-1):ancestry
    const storageScope=!level&&last?.level===3?ancestry.slice(0,-1):ancestry
    const id=canon(title,prefix)
-   row.syncTitle=id
+   row.syncTitle=id.replace(numberStart,"").trim()||id
+   row.hasRemark=!!list.remarked?.has(row.line)
    const group=JSON.stringify([path,"q",scope,id])
    // Separate persisted identities from the normalized titles used for conflicts.
    row.base=JSON.stringify([path,"q",storageScope,level?canon(title,""):id,level||prefix])
@@ -405,6 +416,221 @@ function getField(p,title,placeholder){
  field.type="text";field.placeholder=placeholder;field.autocomplete="off";field.setAttribute("aria-label",title)
  return field
 }
+const quoteRemark=(text)=>text.split("\n").map(line=>line?"> "+line:">")
+function quotedRegion(lines,header){
+ let end=header+1
+ while(end<lines.length&&quoteLine.test(lines[end]))end++
+ return {start:header,end,value:lines.slice(header+1,end).map(s=>s.replace(quoteLine,"")).join("\n")}
+}
+function findRemark(lines,line){
+ let first=line+1
+ while(first<lines.length&&!lines[first].trim())first++
+ if(remarkHeading.test(lines[first]||""))return quotedRegion(lines,first)
+ return null
+}
+// A side edit is limited to the question the reader clicked. Stop before
+// the next question, a sibling heading, a quiz region or a Markdown divider.
+function writingParts(note,q){
+ const lines=note.rev.split("\n")
+ const remark=findRemark(lines,q.line)
+ let start=remark?.end??q.line+1
+ const next=note.entries.find(row=>row.line>q.line&&(row.base||row.level&&row.level<=(q.level||3)))
+ let end=next?.line??lines.length
+ while(start<end&&!lines[start].trim())start++
+ const answerTitle=lines[start]||""
+ if(/^ {0,3}>[ \t]?\[!tip\][-+]?[ \t]+(?:展开答案|Show answer)\s*$/i.test(answerTitle)){
+  const part=quotedRegion(lines,start)
+  return {lines,remark,answer:{...part,quoted:true}}
+ }
+ let fence=""
+ for(let i=start;i<end;i++){
+  const raw=lines[i].trim()
+  if(fence){
+   if(raw.length>=fence.length&&raw.split("").every(ch=>ch===fence[0]))fence=""
+   continue
+  }
+  if(quizBoundary.test(raw)||/^(?:-{3,}|\*{3,}|_{3,}|\x60{3,}(?:question-review-guide|recall-rounds-guide))$/.test(raw)||remarkHeading.test(raw)){
+   end=i;break
+  }
+  const code=/^(\x60{3,}|~{3,})/.exec(raw)
+  if(code)fence=code[1]
+ }
+ while(end>start&&!lines[end-1].trim())end--
+ return {lines,remark,answer:{start,end,value:lines.slice(start,end).join("\n")}}
+}
+function renderQuestionEdit(note,q,values,lang){
+ const {lines,remark,answer}=writingParts(note,q)
+ if(values.answer!==undefined&&values.answer!==answer.value){
+  const text=revision(values.answer).replace(/^\n+|\n+$/g,"")
+  const block=text?text.split("\n"):[]
+  if(answer.quoted)lines.splice(answer.start+1,answer.end-answer.start-1,...(text?quoteRemark(text):[]))
+  else if(answer.start===answer.end){
+   if(block.length){
+    if(lines[answer.start-1]?.trim())block.unshift("")
+    if(lines[answer.start]?.trim()||note.rev.endsWith("\n"))block.push("")
+    lines.splice(answer.start,0,...block)
+   }
+  }else lines.splice(answer.start,answer.end-answer.start,...block)
+ }
+ const text=revision(values.remark??remark?.value??"").replace(/^\n+|\n+$/g,"")
+ if(text!==(remark?.value??"")){
+  if(remark){
+   if(text.trim())lines.splice(remark.start+1,remark.end-remark.start-1,...quoteRemark(text))
+   else{
+    let from=remark.start,to=remark.end
+    if(from>q.line+1&&!lines[from-1].trim())from--
+    lines.splice(from,to-from)
+   }
+  }else if(text.trim()){
+   const heading=lang==="en"?"> [!note]- Recall notes":"> [!note]- 背诵备注"
+   const add=["",heading,...quoteRemark(text)]
+   if(lines[q.line+1]?.trim())add.push("")
+   lines.splice(q.line+1,0,...add)
+  }
+ }
+ return lines.join("\n")
+}
+function makeEditSnapshot(p,q){
+ const note=p.idx.get(q.path)
+ if(!note||!p.valid(q)||q.conflict||p.raw.get(q.path)?.list.pending)return null
+ const file=p.app.vault.getAbstractFileByPath(q.path)
+ if(!file)return null
+ const {remark,answer}=writingParts(note,q)
+ return {file,note,q,values:{remark:remark?.value||"",answer:answer.value}}
+}
+async function writeChecked(p,snapshot,edited){
+ const {note,q,file}=snapshot,{workspace,vault}=p.app
+ const ensureCurrent=text=>{
+  if(p.dead||q&&!p.valid(q)||file.path!==note.path||vault.getAbstractFileByPath(note.path)!==file||
+     p.raw.get(note.path)?.list.pending||revision(text)!==note.rev)throw Error("STALE_NOTE")
+ }
+ if(edited===note.rev)return
+ ensureCurrent(note.rev)
+ const editors=(workspace.getLeavesOfType?.("markdown")||[]).map(leaf=>leaf.view)
+  .filter(v=>v.file===file&&v.getMode?.()==="source"&&v.editor?.getValue).map(v=>v.editor)
+ if(editors.length){
+  for(const editor of editors)ensureCurrent(editor.getValue())
+  const editor=editors[0],before=note.rev
+  let first=0,last=0
+  while(first<before.length&&first<edited.length&&before[first]===edited[first])first++
+  while(last<before.length-first&&last<edited.length-first&&before[before.length-1-last]===edited[edited.length-1-last])last++
+  editor.replaceRange(edited.slice(first,edited.length-last),editor.offsetToPos(first),editor.offsetToPos(before.length-last))
+ }else{
+  await vault.process(file,current=>{
+   ensureCurrent(current)
+   return current.includes("\r\n")?edited.replace(/\n/g,"\r\n"):edited
+  })
+ }
+}
+
+
+function parsedEdit(p,file,text){
+ const s={options:p.s.options,groups:p.s.groups,folders:p.s.folders,marks:{},skip:{},sections:{}}
+ return analyse(file,headers(text,null,p.s.options),s,new Map())
+}
+async function saveQuestionEdit(p,snapshot,values){
+ const {file,note,q}=snapshot
+ const edited=renderQuestionEdit(note,q,values,p.guideLang)
+ const before=parsedEdit(p,file,note.rev),after=parsedEdit(p,file,edited)
+ // Typed text cannot silently introduce another question or change the next section.
+ if(!sameOutline(questionOutline(after),questionOutline(before)))throw Error("CHANGED_QUESTIONS")
+ const row=after.entries.find(row=>row.base===q.base&&row.line===q.line)
+ if(!row)throw Error("STALE_NOTE")
+ const parts=writingParts(after,row)
+ if(values.answer!==undefined&&parts.answer.value.trim()!==values.answer.trim())throw Error("CHANGED_QUESTIONS")
+ if(values.remark!==undefined&&(parts.remark?.value||"").trim()!==values.remark.trim())throw Error("CHANGED_QUESTIONS")
+ await writeChecked(p,snapshot,edited)
+ return edited
+}
+const numberStart=/^((?:第[ \t]*)?)(\d+)([ \t]*题[ \t]*[、:：.]?[ \t]*|[、)）．][ \t]*|\.(?!\d)[ \t]*)/
+function numberedLine(line,row,options){
+ const head=line.match(/^ {0,3}(?:#{1,6}[ \t]+)?/)[0]
+ const prefix=marker(line.slice(head.length),matchingRules(options).prefixes)
+ const prefixLength=head.length+prefix.length
+ const leading=prefixLength+line.slice(prefixLength).match(/^[ \t]*/)[0].length
+ const m=numberStart.exec(line.slice(leading))
+ if(!m)return null
+ const start=leading+m[1].length
+ const number=Number(m[2])
+ if(!Number.isSafeInteger(number)||number>=Number.MAX_SAFE_INTEGER)throw Error("BAD_NUMBER")
+ const format=n=>String(n).padStart(m[2].startsWith("0")?m[2].length:1,"0")
+ return {number,label:n=>m[1]+format(n)+m[3],change:n=>line.slice(0,start)+format(n)+line.slice(start+m[2].length)}
+}
+function questionTemplate(p,q){
+ const {levels,prefixes}=matchingRules(p.s.options)
+ if(q?.level&&levels.includes(q.level))return "#".repeat(q.level)+" "
+ const prefix=q&&marker(q.title,prefixes)
+ if(prefix)return (q.level?"#".repeat(q.level)+" ":"")+prefix+" "
+ const level=levels.includes(3)?3:levels[0]
+ if(level)return "#".repeat(level)+" "
+ if(prefixes.length)return prefixes[0]+" "
+ throw Error("NO_RULES")
+}
+function insertionPlan(p,snapshot,question,answer){
+ const {note,q,file}=snapshot,lines=note.rev.split("\n")
+ question=question.trim();answer=revision(answer).trim()
+ if(!question||/[\n\r]/.test(question))throw Error("EMPTY_PROMPT")
+ const template=questionTemplate(p,q)
+ const limit=q?.level||template.match(/^#+/)?.[0].length||3
+ const isParent=r=>r.level>0&&r.level<limit
+ const at=q?.line??lines.length
+ const previous=note.entries.filter(r=>r.line<at&&isParent(r)).at(-1)?.line??-1
+ const boundary=note.entries.find(r=>r.line>at&&isParent(r))?.line??lines.length
+ const siblings=note.entries.filter(r=>r.base&&r.line>previous&&r.line<boundary&&(!r.level||r.level===limit))
+ const insertion=q?note.entries.find(r=>r.line>q.line&&(r.base||r.level&&r.level<=limit))?.line??lines.length:lines.length
+ const prior=siblings.filter(r=>r.line<insertion),after=siblings.filter(r=>r.line>=insertion)
+ const numbered=r=>r&&numberedLine(lines[r.line],r,p.s.options)
+ const last=numbered(prior.at(-1)),next=numbered(after[0])
+ const n=last?last.number+1:next?.number??prior.length+1
+ const label=(last||next)?.label(n)??n+"、"
+ // Respect the source numbering style and do not touch answers, code, or later chapters.
+ for(const row of after){
+  const number=numbered(row)
+  if(number)lines[row.line]=number.change(number.number+1)
+ }
+ const title=template+label+question
+ const block=[title]
+ if(answer)block.push("",answer)
+ if(lines[insertion-1]?.trim())block.unshift("")
+ if(insertion<lines.length&&lines[insertion]?.trim()||insertion===lines.length&&note.rev.endsWith("\n"))block.push("")
+ if(!note.rev.trim())lines.length=0
+ lines.splice(Math.min(insertion,lines.length),0,...block)
+ const edited=lines.join("\n")
+ const before=parsedEdit(p,file,note.rev).entries.filter(x=>x.base)
+ const parsed=parsedEdit(p,file,edited),rows=parsed.entries.filter(x=>x.base)
+ const index=before.filter(x=>x.line<insertion).length,fresh=rows[index]
+ if(rows.length!==before.length+1||!fresh||fresh.conflict||fresh.excluded||
+    parsed.rev.split("\n")[fresh.line]!==title||writingParts(parsed,fresh).answer.value.trim()!==answer)throw Error("INVALID_INSERT")
+ const moves=[]
+ for(let j=0;j<before.length;j++){
+  const old=before[j],next=rows[j+(j>=index?1:0)]
+  if(next.conflict&&!old.conflict)throw Error("INVALID_INSERT")
+  if(old.base===next.base)continue
+  const match=after.some(x=>x.line===old.line)&&next.syncTitle===old.syncTitle
+  if(!match||old.conflict||next.conflict)throw Error("INVALID_INSERT")
+  moves.push([old.base,next.base])
+ }
+ for(const field of ["marks","skip"]){
+  const map=p.s[field]
+  for(const [,to] of moves)if(Object.hasOwn(map,to)&&!moves.some(([from])=>from===to))throw Error("INVALID_INSERT")
+ }
+ return {edited,moves,parsed}
+}
+async function insertQuestion(p,snapshot,question,answer){
+ const {edited,moves}=insertionPlan(p,snapshot,question,answer)
+ await writeChecked(p,snapshot,edited)
+ if(moves.length){
+  for(const field of ["marks","skip"]){
+   const map=p.s[field]
+   const pairs=moves.filter(([a])=>Object.hasOwn(map,a)).map(([a,b])=>[a,b,map[a]])
+   for(const [key] of pairs)delete map[key]
+   for(const [,key,v] of pairs)map[key]=v
+  }
+  p.persist()
+ }
+ return edited
+}
+
 // Only the question outline is saved. Answers and line positions are never part of it.
 function questionOutline(note){
  return note.entries.filter(row=>row.base).map(row=>JSON.parse(row.base).slice(2))

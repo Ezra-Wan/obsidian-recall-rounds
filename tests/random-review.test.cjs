@@ -17,9 +17,9 @@ const hook = registerHooks({
 const Study = require("../main.js")
 hook.deregister()
 // Inspect pure selection helpers without changing the plugin's public entry point.
-const {noteTree,noteSelection,chooseNotes,titleGroups,renamedChapters,outlineKey}=new Function("module","require",
+const {noteTree,noteSelection,chooseNotes,titleGroups,renamedChapters,outlineKey,makeEditSnapshot,saveQuestionEdit,insertQuestion}=new Function("module","require",
  require("node:fs").readFileSync(require.resolve("../main.js"),"utf8")+
- "\nreturn {noteTree,noteSelection,chooseNotes,titleGroups,renamedChapters,outlineKey}")({},()=>({Plugin:class{}}))
+ "\nreturn {noteTree,noteSelection,chooseNotes,titleGroups,renamedChapters,outlineKey,makeEditSnapshot,saveQuestionEdit,insertQuestion}")({},()=>({Plugin:class{}}))
 
 async function fixture(notes, overrides={}) {
   const files = new Map(Object.keys(notes).map(path => [path, {path, extension:"md"}]))
@@ -593,4 +593,97 @@ test("delete and recreate at the exact same path cannot inherit an earlier file'
  p.toggleFile(path,1)
  assert.equal(p.mark(qs(path)[0]),0)
  assert.ok(!p.availableFor(p.missingIn(1)[0],p.idx.get(path)))
+})
+
+async function writerFixture(text,options={autoGroup:1}){
+ const path="原题.md",notes={[path]:text},f=await fixture(notes,{options})
+ const {p,vault,qs}=f
+ let tick=0
+ const file=vault.getAbstractFileByPath(path)
+ vault.process=async(target,fn)=>{
+  assert.equal(target,file)
+  const result=fn(notes[path])
+  notes[path]=result
+  file.stat={mtime:++tick,size:result.length}
+  await p.loadNotes()
+  return result
+ }
+ const snapshot=index=>makeEditSnapshot(p,qs(path)[index])
+ return {...f,path,notes,file,snapshot,source:()=>notes[path],questions:()=>qs(path)}
+}
+test("remarks use portable Markdown; quoted quiz examples, links and blank lines stay inside one question",async()=>{
+ const text="## 节\r\n### 3、原题\r\n\r\n原答案\r\n\r\n### 4、另一题\r\n\r\n下一段"
+ const {p,snapshot,questions,source}=await writerFixture(text)
+ const q=questions()[0]
+ p.s.marks[q.key]=2
+ const remark="毛邓三科\n\n## 例子\nQ：复习\n<!-- quiz -->\n---\n**例子** [[笔记]]"
+ await saveQuestionEdit(p,snapshot(0),{remark})
+ assert.ok(source().includes("> [!note]- Recall notes\r\n> 毛邓三科"))
+ assert.equal(questions().length,2)
+ assert.equal(snapshot(0).values.remark,remark)
+ assert.equal(snapshot(0).values.answer,"原答案")
+ assert.equal(snapshot(1).values.remark,"")
+ assert.equal(p.mark(questions()[0]),2)
+ assert.equal(questions()[0].hasRemark,true)
+ await saveQuestionEdit(p,snapshot(0),{remark:""})
+ assert.equal(source(),text)
+})
+test("editing plain answers and folded answers leaves the next question, notes, quiz blocks and headings alone",async()=>{
+ const tail="\n\n<!-- quiz -->\n### 单选题\nA. A\nB. B\n答案：B\n<!-- /quiz -->\n## 下节\n### 后题\n答案内容"
+ const text="### 第一题\n\n> [!note]- 背诵备注\n> 原备注\n\n答案一\n\n#### 细节\n原细节"+tail
+ const {p,snapshot,source}=await writerFixture(text)
+ assert.equal(snapshot(0).values.answer,"答案一\n\n#### 细节\n原细节")
+ await saveQuestionEdit(p,snapshot(0),{answer:"改字\n\n#### 细节\n新细节"})
+ assert.equal(source(),text.replace("答案一","改字").replace("原细节","新细节"))
+ await assert.rejects(saveQuestionEdit(p,snapshot(0),{answer:"答案\n### 新题\n内容"}),/CHANGED_QUESTIONS/)
+ const other=await writerFixture("Q：测试\n\n> [!tip]- 展开答案\n> 旧内容\n\n### 下一题\n另外的内容")
+ await saveQuestionEdit(other.p,other.snapshot(0),{answer:"新内容\n\n原因"})
+ assert.equal(other.source(),"Q：测试\n\n> [!tip]- 展开答案\n> 新内容\n>\n> 原因\n\n### 下一题\n另外的内容")
+})
+test("editing a stale note, concurrent manual change and a failed write leave the original intact",async()=>{
+ const f=await writerFixture("### 题目\n答案")
+ const shot=f.snapshot(0)
+ f.notes[f.path]="### 题目\n我手动改过了"
+ await assert.rejects(saveQuestionEdit(f.p,shot,{answer:"另一个答案"}),/STALE_NOTE/)
+ assert.equal(f.source(),"### 题目\n我手动改过了")
+ f.vault.process=async()=>{throw Error("read-only")}
+ await assert.rejects(insertQuestion(f.p,shot,"新题","答案"),/read-only/)
+ assert.equal(f.source(),"### 题目\n我手动改过了")
+})
+test("insert after 3 renumbers later questions in this section only and keeps the original checks and remarks",async()=>{
+ for(const sep of ["、",". ","）"]){
+  const a="## 第一节\n### 3"+sep+"原题\n答案三\n\n",b="### 4"+sep+"下题\n\n> [!note]- 背诵备注\n> 我写的\n\n4、答案列表\n\n",c="## 第二节\n### 1"+sep+"另一题\n另外的答案\n"
+  const f=await writerFixture(a+b+c),q=f.questions()[1]
+  f.p.s.marks[q.key]=2
+  await insertQuestion(f.p,f.snapshot(0),"补题","补充答案")
+  assert.match(f.source(),/补题\n\n补充答案/)
+  assert.ok(f.source().includes("### 4"+sep+"补题"))
+  assert.ok(f.source().endsWith(b.replace("### 4","### 5")+c))
+  assert.deepEqual(f.questions().map(q=>f.p.mark(q)),[0,0,2,0])
+  assert.equal(f.snapshot(2).values.remark,"我写的")
+  assert.equal(f.snapshot(1).values.remark,"")
+ }
+})
+test("new questions follow configured headings and custom prefixes without hidden IDs",async()=>{
+ for(const [rule,expected] of [[{levels:[4],prefixes:[]},"#### 1、标题"],[{levels:[],prefixes:["背："]},"背： 1、标题"]]){
+  const f=await writerFixture("",{matching:rule,autoGroup:1})
+  const snapshot={file:f.file,note:{path:f.path,rev:"",entries:[],qs:[]}}
+  await insertQuestion(f.p,snapshot,"标题","答案")
+  assert.equal(f.source(),expected+"\n\n答案")
+  assert.equal(f.questions().length,1)
+  await insertQuestion(f.p,f.snapshot(0),"第二问","答案二")
+  assert.equal(f.questions().length,2)
+ }
+})
+test("when an editor is active, only the intended range is replaced and no older vault copy is written",async()=>{
+ const f=await writerFixture("### 题\nold answer\n### 另一题\nbody")
+ let current=f.source(),last
+ const editor={getValue:()=>current,offsetToPos:offset=>offset,replaceRange:(text,from,to)=>{
+  current=current.slice(0,from)+text+current.slice(to);last={text,from,to}
+ }}
+ f.workspace.getLeavesOfType=()=>[{view:{getMode:()=>"source",file:f.file,editor}}]
+ await saveQuestionEdit(f.p,f.snapshot(0),{answer:"new answer"})
+ assert.equal(current,"### 题\nnew answer\n### 另一题\nbody")
+ assert.equal(last.text,"new")
+ assert.equal(f.source(),"### 题\nold answer\n### 另一题\nbody")
 })
