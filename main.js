@@ -4163,8 +4163,11 @@ function studySurface(plugin,api,primary){
     const where={side};
     if(side==='window'){
       const win=leaf.view?.containerEl?.ownerDocument?.defaultView;
-      if(win&&win!==doc?.defaultView&&win.outerWidth>=260&&win.outerHeight>=240){
-        where.width=win.outerWidth;where.height=win.outerHeight;
+      if(win&&win!==doc?.defaultView&&!win.closed&&win.innerWidth>=250&&win.innerHeight>=120){
+        where.width=win.innerWidth;where.height=win.innerHeight;
+        if(Number.isFinite(win.screenX)&&Number.isFinite(win.screenY)){
+          where.x=win.screenX;where.y=win.screenY;
+        }
       }
       return where;
     }
@@ -4181,17 +4184,87 @@ function studySurface(plugin,api,primary){
     return where;
   }
   let position=pref('position')||{side:'window'};
+  // Keep popout geometry separately when the panel is temporarily docked.
+  let floating=pref('floating')||(position.side==='window'?position:{});
+  let sizing=null,settling=null,stopTracking=()=>{},freshHeight=!floating.height;
+  function windowSize(where){
+    const width=Number(where.width)||Number(floating?.width)||360;
+    const dual=parts.size>1||['yiji-practice','xigai-mirror'].every(id=>app.plugins?.enabledPlugins?.has?.(id));
+    const height=Number(where.height)||Number(floating?.height)||(dual?240:170);
+    return {width:Math.min(4096,Math.max(268,width)),height:Math.min(2560,Math.max(145,height))};
+  }
+  function useWindow(leaf,where){
+    stopTracking();
+    const win=leaf?.view?.containerEl?.ownerDocument?.defaultView;
+    if(!win||win===doc?.defaultView||win.closed||describe(leaf)?.side!=='window')return;
+    const desired=where&&windowSize(where);
+    if(desired)settling=leaf;
+    let timer,place;
+    const save=()=>{
+      if(dead||!primary.visible()||!leaves().includes(leaf)||win.closed)return;
+      remember(leaf);
+    };
+    const changed=()=>{
+      clearTimeout(timer);
+      timer=setTimeout(()=>{if(settling===leaf)settling=null;save()},180);
+    };
+    if(desired){
+      const {width,height}=desired;
+      // Some desktop hosts create a 600px window despite the initial size request.
+      // Correct only this newly created Learn window, never an existing tab.
+      try{
+        const x=where.x??floating.x,y=where.y??floating.y;
+        const scr=win.screen;
+        const reposition=Number.isFinite(x)&&Number.isFinite(y)&&scr&&
+            x+width>=scr.availLeft+64&&y>=scr.availTop&&
+            x<scr.availLeft+scr.availWidth-64&&y<scr.availTop+scr.availHeight-40;
+        if(win.innerWidth!==width||win.innerHeight!==height)win.resizeTo?.(width,height);
+        if(reposition){
+          // The window may still report an inner width of zero on attachment.
+          // Wait for native layout before measuring the Windows non-client area.
+          place=setTimeout(()=>{
+            if(dead||win.closed||win.innerWidth<1||!leaves().includes(leaf))return;
+            if(win.screenX===x&&win.screenY===y)return;
+            const frame=win.outerWidth-win.innerWidth;
+            const border=/Win/.test(win.navigator?.platform||'')&&frame>0&&frame<48?Math.floor((frame-1)/2):0;
+            try{
+              win.moveTo?.(x+border,y);
+              win.resizeTo?.(width,height);
+              changed();
+            }catch{/* Native placement is still usable. */}
+          },105);
+        }
+      }catch{/* Keep the native size if the desktop host manages placement. */}
+    }
+    win.addEventListener?.('resize',changed);
+    win.addEventListener?.('blur',save);
+    stopTracking=()=>{
+      clearTimeout(timer);clearTimeout(place);
+      if(settling===leaf)settling=null;
+      win.removeEventListener?.('resize',changed);
+      win.removeEventListener?.('blur',save);
+      stopTracking=()=>{};
+    };
+    changed();
+  }
   function remember(leaf){
+    if(sizing||settling===leaf)return;
     const where=describe(leaf);
     if(!where||dead||JSON.stringify(where)===JSON.stringify(position))return;
+    if(where.side==='window'){
+      if(!where.width)return;
+      // Do not accumulate a single rounded CSS pixel at fractional display scales.
+      for(const axis of ['x','y','width','height']){
+        if(Math.abs(where[axis]-floating[axis])<=1)where[axis]=floating[axis];
+      }
+      floating=where;pref('floating',floating);
+    }
     position=where;pref('position',where);
   }
   function newLeaf(where){
     if(where.side==='window'&&w.openPopoutLeaf){
       try{
-        const width=Math.min(1100,Math.max(298,Number(where.width)||360));
-        const height=Math.min(1100,Math.max(240,Number(where.height)||270));
-        return w.openPopoutLeaf({size:{width,height}});
+        return w.openPopoutLeaf({size:windowSize(where)});
       }catch{/* The desktop host can disable separate windows. */}
     }
     const sibling=w.getLeafById?.(where.near||where.tab||'');
@@ -4222,15 +4295,18 @@ function studySurface(plugin,api,primary){
     const existing=leaves().slice();
     if(!primary.visible()){
       if(existing.length)remember(existing[0]);
+      stopTracking();
       for(const leaf of existing)leaf.detach();
       return;
     }
     let leaf=existing[0];
     if(!leaf||where){
       const location=where||position;
-      const next=newLeaf(location);
-      if(!next)throw Error('No study pane');
+      sizing=location;
+      let next;
       try{
+        next=newLeaf(location);
+        if(!next)throw Error('No study pane');
         await next.setViewState({type,active:false});
         if(next.view?.getViewType?.()!==type)throw Error('Could not create study pane');
         if(dead){if(next.view===view)next.detach();return}
@@ -4238,11 +4314,13 @@ function studySurface(plugin,api,primary){
         resize(leaf,location);
         force=true;
       }catch(error){
-        if(next.view?.getViewType?.()===type||next.view?.getViewType?.()==='empty')next.detach();
+        if(next?.view?.getViewType?.()===type||next?.view?.getViewType?.()==='empty')next.detach();
         throw error;
-      }
+      }finally{sizing=null}
+      useWindow(leaf,location);
     }
     if(leaf.isDeferred&&leaf.loadIfDeferred)await leaf.loadIfDeferred();
+    if(!where&&existing.includes(leaf))useWindow(leaf);
     if(force){
       await w.revealLeaf?.(leaf);
       if(dead||!primary.visible())return;
@@ -4252,7 +4330,7 @@ function studySurface(plugin,api,primary){
     }
     if(dead)return;
     for(const old of existing)if(old!==leaf&&old.view?.getViewType?.()===type)old.detach();
-    if(force)remember(leaf);
+    if(force&&describe(leaf)?.side!=='window')remember(leaf);
     view?.syncHeader();launcher();
   }
   function schedule(where,force=false){
@@ -4555,7 +4633,7 @@ function studySurface(plugin,api,primary){
         this.childrenByPart.clear();
         this.body=null;
         if(view!==this)return;
-        view=null;launcher();
+        stopTracking();view=null;launcher();
         clearTimeout(closeTimer);
         // A move, workspace restore or host hand-off can close one view and
         // mount the next before the workspace has finished updating its tree.
@@ -4702,10 +4780,19 @@ function studySurface(plugin,api,primary){
   if(w?.onLayoutReady)w.onLayoutReady(begin);else begin();
   return {
     sync,settings,show:()=>schedule(null,true),
-    add(p){parts.set(p.id,p);refresh()},
+    add(p){
+      parts.set(p.id,p);refresh();
+      if(freshHeight&&parts.size>1){
+        const leaf=view?.leaf,win=leaf?.view?.containerEl?.ownerDocument?.defaultView;
+        if(win&&win!==doc?.defaultView&&!win.closed&&Math.abs(win.innerHeight-170)<2&&win.innerWidth===360){
+          try{win.resizeTo?.(360,240)}catch{}
+        }
+        freshHeight=false;
+      }
+    },
     remove(p){if(parts.get(p.id)===p){parts.delete(p.id);refresh()}},
     destroy(){
-      dead=true;clearTimeout(closeTimer);watch?.disconnect();
+      dead=true;stopTracking();clearTimeout(closeTimer);watch?.disconnect();
       plugin.removeCommand?.('copy-ai-import');
       plugin.removeCommand?.('open-learn');
       plugin.removeCommand?.('toggle-study-view');
