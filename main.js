@@ -2298,8 +2298,8 @@ function renderDemoGuide(root,plugin,exampleLang){
   "在 Learn 点背诵组旁的随机抽背按钮。要从全部组抽题，在命令面板搜索「随机跳题」。同一篇笔记只算一次。",
   "In Learn, click Random review beside a group. For all groups, run Jump to a random question from the command palette. Each note counts once."))
  paragraph(jump,t(
-  "未背的题优先，一勾题比二勾题更常出现。三勾、免背和暂时无法区分的题会跳过。",
-  "New questions come first, then those with one check more often than two. Questions with three checks, exclusions or ambiguous titles are skipped."))
+  "普通抽背优先抽没背过的题，跳过三勾、免背和暂时无法区分的题。拨到星标后只抽收藏题，三勾题也能再抽。",
+  "Regular review starts with unseen questions and skips questions with three checks, exclusions or ambiguous titles. Switch to the star to draw favorites, including those with three checks."))
 
  const match=topic("为什么只识别了三道题？","Why are only three questions recognized?")
  paragraph(match,t("先按 Alt+G 将本篇加入背诵组。默认识别下面两种格式。","Use Alt+G to add this note to a group. Two formats are recognized by default."))
@@ -2325,8 +2325,8 @@ function renderDemoGuide(root,plugin,exampleLang){
 
  const groups=topic("如何分组和免背？","How do I group notes or skip questions?")
  paragraph(groups,t(
-  "在 Learn 点「新建组」，填组名、勾笔记，再点「创建」。点背诵组名 →「本篇分组」可切换当前笔记的归属。多组共用同一份打卡记录。",
-  "In Learn, click New group, enter a name, select notes and click Create. Click the group name, then Group this note to change membership. Review history is shared across groups."))
+  "在 Learn 点「＋」新建组，点铅笔调整笔记。双击组名或右键选「重命名」可直接改名。按 Alt+G 调整当前笔记的分组，各组共用这篇笔记的打卡记录。",
+  "In Learn, click the plus to create a group or the pencil to change its notes. Double-click the name or right-click and choose Rename to edit it in place. Use Alt+G to choose groups for this note. They share its checks."))
  paragraph(groups,t(
   "右键题目可免背，右键二级标题可整节免背。要恢复逐题选择，在同一菜单选「按条目管理」。",
   "Right-click a question to skip it or a level 2 heading to skip a section. Choose Use question settings to restore individual choices."))

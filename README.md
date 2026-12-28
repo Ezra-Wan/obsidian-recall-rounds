@@ -1,34 +1,16 @@
 # Recall Rounds · 背大题
 
-Obsidian 背题 · Practice long answers in your Obsidian notes. Draw a question, say the answer from memory, then check it against your notes.
+Practice long answers in your Obsidian notes. Fold the answer, recall it, then check your work against the original. Star questions you want to revisit and draw from those favorites before an exam.
 
-[简体中文 · 背大题](README.zh-CN.md) · [Download for desktop](https://github.com/Ezra-Wan/obsidian-recall-rounds/releases/download/3.3.0/obsidian-question-review-3.3.0.zip) · [Release notes](https://github.com/Ezra-Wan/obsidian-recall-rounds/releases/tag/3.3.0)
+[简体中文 · Obsidian 背题](README.zh-CN.md) · [Install or update](#install-or-update) · [Changelog](CHANGELOG.md) · [Quiz Rounds](https://github.com/Ezra-Wan/obsidian-quiz-rounds)
 
-## Import your own material
+**This page covers the unreleased 3.4.0 build.** For the [3.3.0 desktop download](https://github.com/Ezra-Wan/obsidian-recall-rounds/releases/download/3.3.0/obsidian-question-review-3.3.0.zip), see the [3.3.0 documentation](https://github.com/Ezra-Wan/obsidian-recall-rounds/tree/3.3.0).
 
-In the development build, search for `Learn` in the command palette and choose **Import questions**. Pick a Markdown file or paste text, check the preview, then choose **Import** to create a new note. Existing files keep their names and contents. Use **Check current note** for a note that is already in the vault.
-
-**Checks appear only on notes in a review group.** Choose **Add to group** after importing or press `Alt+G` in an existing note. Removing a note from its last group hides the checks and editing controls. Its reviews are available again if you add the note back.
-
-For a PDF or a scan, choose **Copy AI import prompt**. Send the text and the source to an assistant of your choice, then import its Markdown. The plugin only copies the prompt. Check the returned questions and answers against the source. The preview cannot detect omissions or verify the answers.
-
-For an assistant with local file access, you can also say this.
-
-> Use the plugin’s SKILL.md to turn my attachments into a new question bank. Keep the originals. Check each question and its answer with the plugin, compare them to the source, and report counts and unresolved items by file.
-
-If your assistant cannot read the plugin folder, attach [SKILL.md](SKILL.md). Prefer the copied prompt for custom matching rules. With both plugins enabled, one prompt covers both.
-
-Use **Copy check results** in the note check or import preview to share this note’s questions, answers and flagged lines. An assistant with permission to run Node.js can also read one file from the plugin directory with `node main.js --check "questions.md"`. Add `--summary` for counts and issues, `--line 21` for a source line or `--find "keyword"` to filter the results.
-
-![Open Learn, draw a question, reveal the answer, then check the first box.](images/recall-steps-en.png)
-
-The guide and shared Learn panel are in this development branch. The 3.3.0 download predates both. For the new features, install `main.js`, `manifest.json` and `styles.css` from this branch. Place `SKILL.md` in the same folder for local assistants.
+![Two questions in Reading view. The first has one checkmark and the second is a favorite.](images/recall-note-en.png)
 
 ## Start with one note
 
-With the [development build](#install-or-update), open the Space example from the command palette. Press `Alt+G` to add the note to a group. Three of its five questions match the default rules.
-
-You can also paste the following into a note and press `Alt+G` to choose a group.
+**Checkmarks appear only in notes you add to a review group.** Open the Space example from the command palette and press `Alt+G` to choose a group. You can also paste these questions into a new note, then press `Alt+G`.
 
 ```markdown
 ### Why do we see the same side of the Moon from Earth?
@@ -40,15 +22,43 @@ The Moon takes as long to turn once on its axis as it does to orbit Earth.
 Yes. At new moon, the far side faces the Sun.
 ```
 
-In **Reading view** or **Live Preview**, fold the first heading with the arrow next to it. Try to answer before you expand it. If these are the only two questions in your group, clicking the first box changes its progress from **0/2 to 1/2**. When you revisit the same question, click the next box. The count stays at **1/2** because you’ve still covered just one of the two questions. Click the rightmost checkmark to undo one review.
+In Reading view or Live Preview, fold the first answer using the arrow beside the heading. Try to recall it, then expand it and click the first box. If the group holds only these two questions, the count goes from **0/2** to **1/2**. The second check on the same question leaves the count at **1/2**. It counts questions you’ve reviewed at least once. Click the rightmost checkmark to undo one review.
 
-**Want to read without the review controls?** Click the round R icon on the left to hide or restore the window and the checkboxes. You can also run **Toggle study panel**. Learn opens in the lower half of the left sidebar. Use the move button or drag the tab to reposition it. Random review opens notes in the main document area. If the companion quiz plugin is installed, both plugins share the window and settings tab. Each keeps its own history.
+## Learn
 
-**Choose what to study.** Use the plus beside the review switch in Learn to create a group, or the pencil to edit one. Check a folder to select the notes currently in it, then clear individual boxes to narrow the selection. A group can span folders. Add new notes, imports and copies manually. Existing memberships survive the update.
+Search for `Learn` in the command palette or click the round R in the left ribbon. The panel opens below the file explorer. Drag the tab to move it. Hiding the panel also hides the checks and keeps your progress. The panel is called **Recall**. Enable Quiz Rounds alongside it to share one **Quiz & Recall** panel and settings page.
 
-Search **Learn** in the command palette. The panel is called **Recall** or **Quiz & Recall** when [Quiz Rounds](https://github.com/Ezra-Wan/obsidian-quiz-rounds) is enabled. Every group has its own row. Use the pencil to edit it, or right-click the row to rename, edit or delete the group. Hover over the bar to see the progress for each pass. Progress stays in `xigai-mirror`.
+| Task | Action |
+| --- | --- |
+| Create a group | Click the plus beside the mode switch. Select whole folders or individual notes across folders. |
+| Rename a group | Double-click the name or right-click the row and choose **Rename**. Type in place. Press Enter or click away to save. Esc cancels. |
+| Change membership | Click the pencil or right-click and choose **Edit group**. You can edit empty groups. Add new notes, imports and copies explicitly. |
+| Check progress | Click the count to see the notes in the group. Hover over the bar to check the totals for each pass. |
+| Review favorites | Star a question and switch from the book to the star in Learn. Each group shows its favorite count. Shuffle draws only favorites, including those with three checks. |
+| Delete a group | Right-click and choose **Delete group**. Reviews are kept by default. Notes stay in place. |
 
-Click the star beside a question to add or remove a favorite. Select the star on the review switch in Learn to see the count for each group. The green bars stay full. Shuffle now draws from that group’s favorites, including questions with three checks.
+The same note can belong to several groups and shares its checks across them. Removing it from the last group hides the checks and editing controls. Adding it again restores the controls and saved reviews.
+
+## Import your own material
+
+| Material | How to use it |
+| --- | --- |
+| A note in this vault | Press `Alt+G` to choose a group. Run **Check questions in current note** from the command palette to see what matches. |
+| Markdown outside the vault | In Learn, choose **Import questions**. Select a file or paste the text, review the preview, then choose **Import** and **Add to group**. If the name is taken, Learn saves the note under a new name. |
+| A PDF, scan or photo | Choose **Copy AI import prompt**. Send it with the source to an assistant of your choice, then import the Markdown it returns. |
+
+The plugin copies the prompt to the clipboard. Check the questions and answers against the original, especially outlines and passages that span multiple pages.
+
+<details>
+<summary>Use a local assistant to prepare and check a question bank</summary>
+
+> Use the plugin’s SKILL.md to turn my attachments into a new question bank. Keep the originals. Check each question and answer with the plugin, compare them to the source, and report counts and unresolved items by file.
+
+You can also attach [SKILL.md](SKILL.md). With custom matching rules, use the prompt copied from Learn. A single prompt covers both plugins when enabled together.
+
+Choose **Copy check results** to share one note’s questions, answers and flagged lines. An assistant with permission to run Node.js can read a file from the plugin directory with `node main.js --check "questions.md"`. Use `--summary` for counts, `--line 21` for a source line or `--find "keyword"` to filter results.
+
+</details>
 
 ### Mixing review prompts and multiple-choice questions
 
@@ -61,7 +71,7 @@ Say you have ten minutes and know you keep starting at the top of the same chapt
 - **One group** — click **Random review** in its row in **Learn**. **All groups** — run **Jump to a random question** from the command palette. A note in two groups gets counted once in the combined draw.
 - **First pass** — as long as any questions have no checks, the draw stays with those questions.
 - **Later rounds** — a question with one check gets twice the weight of a question with two. If another question is available in the chosen round, you won’t get the same one twice in a row.
-- Questions with three checks, skipped questions, and unresolved duplicates stay out of the draw. Jumping never adds a checkmark.
+- The regular draw skips questions with three checks, excluded questions and unresolved duplicates. Jumping never adds a checkmark.
 
 For a one-handed shortcut, open **Review settings → Customize hotkeys**, select **Jump to a random question**, then **Configure**. Obsidian manages the binding. The new command leaves the choice of keys to you.
 
@@ -80,17 +90,18 @@ Mercury.
 
 **Choose what counts.** Right-click a question to skip it, an H2 to skip a section, or a file to manage the entire note. A whole-note choice takes priority over sections, and a section choice takes priority over individual questions. Switch back to individual settings to bring back your earlier choices.
 
-**Review the same note in two groups.** Select the note in each group’s editor or press `Alt+G`. The same question shares its checks across groups. Click the count beside a group to see its notes and the progress for each pass. The three colors in each progress bar show how many questions have at least one, two, or three checks. You can change the size, shape, and colors under **Appearance**.
+The three colors in a progress bar show how many questions have at least one, two or three checks. You can change the size, shape and colors of the checkboxes under **Appearance**.
 
 ## Install or update
 
-Requires **Obsidian desktop 1.7.2 or later**.
+Requires **Obsidian desktop 1.7.2 or later**. Recall Rounds works on its own. Its folder is `.obsidian/plugins/xigai-mirror/` in your vault.
 
-1. Download the [3.3.0 ZIP](https://github.com/Ezra-Wan/obsidian-recall-rounds/releases/download/3.3.0/obsidian-question-review-3.3.0.zip). Extract it and put the `xigai-mirror` folder in `.obsidian/plugins/` inside your vault.
-2. Check that `main.js`, `manifest.json`, and `styles.css` are directly inside `.obsidian/plugins/xigai-mirror/`.
-3. Reload Obsidian and enable **Recall Rounds · 背大题** under **Settings → Community plugins**. The interface follows Obsidian’s language by default. English and Simplified Chinese are available.
+- **Development build 3.4.0** — Copy `main.js`, `manifest.json`, `styles.css` and `SKILL.md` from this branch into the plugin folder. No build step is required.
+- **Stable 3.3.0** — Extract the [3.3.0 ZIP](https://github.com/Ezra-Wan/obsidian-recall-rounds/releases/download/3.3.0/obsidian-question-review-3.3.0.zip) and place the `xigai-mirror` folder under `.obsidian/plugins/`. This version predates the shared Learn panel, editing in Reading view and favorites.
 
-**Upgrading from 逐题背诵?** The name changed, but the plugin ID and folder are the same. Disable the plugin, back up its folder, and replace only the three files above. **Keep `data.json`.** Re-enable Recall Rounds. Older vaults with review records may still use just H3 and `Q：`. Add `Q:` in Question matching if you want both forms.
+Reload Obsidian and enable Recall Rounds under **Settings → Community plugins**. The interface follows Obsidian’s language by default.
+
+**Upgrading from 逐题背诵 or an older version** — Disable the plugin, back up its folder, and replace only the installation files. **Keep `data.json`.** Older vaults may still match just H3 and `Q：`. Add `Q:` under Question matching if you want both forms.
 
 ## What happens to my progress?
 
@@ -108,6 +119,6 @@ If something goes wrong, [open an issue](https://github.com/Ezra-Wan/obsidian-re
 
 ## Development
 
-`main.js` is the source Obsidian loads. There’s no build step. Obsidian supplies the CodeMirror modules used in Live Preview at runtime. Run `node --test tests/random-review.test.cjs` with Node.js 22.15+ or 24 to exercise the draw and navigation logic without a vault.
+`main.js` is the source Obsidian loads. There’s no build step. Obsidian supplies the CodeMirror modules used in Live Preview at runtime. Run `node --test --test-isolation=none tests/*.test.cjs` with Node.js 22.15+ or 24 to run all tests without opening a vault.
 
-[Change history](CHANGELOG.md) · [MIT license](LICENSE)
+[Changelog](CHANGELOG.md) · [MIT license](LICENSE)

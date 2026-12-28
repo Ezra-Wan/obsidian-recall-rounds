@@ -1,15 +1,33 @@
-# 更新记录
+# Recall Rounds 更新日志
 
-## 本地开发分支（未发布）
+## 3.4.0 开发版（未发布）
 
-显示名更新为 **Recall Rounds · 背大题**。命令面板搜索 `Learn` 可以打开或唤回学习面板。与 Quiz Rounds 共同使用时只显示一个 Learn 入口。原插件 ID、打卡数据和开关快捷键保持不变。
+### Learn 和背诵组
 
-## 3.4.0 · 本地联动验收版
+- 在命令面板搜 `Learn`，或点左侧的 R。面板首次打开时停靠在文件列表下方，随机抽背在主文档区打开原笔记。与 Quiz Rounds 同时启用时共用入口和设置。
+- 所有背诵组都列在首页。点「＋」建组，用铅笔调整笔记。可以跨文件夹勾选，一篇笔记也能加入多个组。只有入组的笔记才显示题旁打卡。
+- 双击组名或右键选「重命名」，直接在原处改名。按 Enter 或移开焦点保存，Esc 取消。原来的勾、收藏和笔记归属都保留。
+- 点题旁的星标收藏。拨到收藏模式，组名旁显示收藏数，交叉箭头只抽该组收藏的题，三勾题也能再抽。
+- 修复右键菜单缺少编辑图标、后台刷新打断输入或使下一次点击失效的问题。
 
-- 左侧「学习」按钮控制浮窗和题旁打卡。支持调整停靠位置，组进度和随机抽背集中在窗口内。
-- 学习区齿轮与 Obsidian 原生设置共用一个页面，打卡样式、按钮颜色和字号放在「个性化」。
-- 支持与选择题插件共用入口，任意一方也可独立运行。既有插件 ID 和打卡记录保留。
-- 背诵识别忽略成对的 `<!-- quiz -->` 和 `<!-- /quiz -->` 之间的选择题。
+### 在原笔记里背题
+
+- 阅读时可以给单道题写备注，展开后显示在题目右侧。备注写入 Markdown，离开插件仍能阅读。
+- 可直接修改答案、插入或新建题目。保存前核对题名、相邻题目和原文，只替换改动的部分。题号按原文显示，插题保留后续题名。
+- 可以调整或停用标题、行首前缀识别。修改规则后可在 Learn 里保留或恢复。混合笔记会跳过成对的 `quiz` 标记中的选择题。
+- 支持从 Markdown 文件或剪贴板导入，查看题干与答案的识别范围。可复制 AI 导入提示词、检查结果，也能使用 [SKILL.md](SKILL.md) 和只读检查命令。
+
+### 打卡和恢复
+
+- 改答案保留原题的勾。整节改名且题目能唯一对应时，可确认保留原记录。文件移走后，组内保留原路径，可以重新选择匹配的笔记。
+- 可选「相同题同步打卡记录」。范围是本库所有背诵组，按完整题名匹配，取最低打卡次数。开启后可保留同步或恢复开启前的记录，重启后仍可选择。
+- 默认删除组会保留进度。选择永久清除时，只清除该组独有笔记的打卡记录。
+
+**升级**　沿用 `xigai-mirror` 目录并保留 `data.json`。[安装与升级](README.zh-CN.md#安装与升级)
+
+### English
+
+This development build adds the shared Learn panel, inline group renaming, folder selection, and a favorites switch for each review session. Grouped notes show checkmarks next to each question. You can write a note in the margin, edit an answer in Reading view, and insert a question without renumbering the rest. Learn can check an import, reconnect a missing note, or restore previous checks after you enable matching-title sync. [Installation and upgrade notes](README.md#install-or-update)
 
 ## 3.3.0 · Recall Rounds · 2026-12-25
 
