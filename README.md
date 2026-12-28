@@ -46,7 +46,9 @@ In **Reading view** or **Live Preview**, fold the first heading with the arrow n
 
 **Choose what to study.** Open a group in Learn. Check a folder to select the notes currently in it, then clear individual boxes to narrow the selection. A group can span folders. Add new notes, imports and copies manually. Existing memberships survive the update.
 
-Search **Learn** in the command palette. The panel is called **Recall** or **Quiz & Recall** when [Quiz Rounds](https://github.com/Ezra-Wan/obsidian-quiz-rounds) is enabled. Use the list and pencil to manage a group. Hover over its progress bar or count to see the percentage. Progress stays in `xigai-mirror`.
+Search **Learn** in the command palette. The panel is called **Recall** or **Quiz & Recall** when [Quiz Rounds](https://github.com/Ezra-Wan/obsidian-quiz-rounds) is enabled. Every group has its own row. Use the pencil to edit it, or right-click the row to rename, edit or delete the group. Hover over the bar to see the progress for each pass. Progress stays in `xigai-mirror`.
+
+Click the star beside a question to add or remove a favorite. Switch to **Favorites** in Learn to see the count for each group. The green bars stay full. Shuffle now draws from that group’s favorites, including questions with three checks.
 
 ### Mixing review prompts and multiple-choice questions
 
@@ -54,9 +56,9 @@ This development branch skips content enclosed by standalone `<!-- quiz -->` and
 
 ## Pick the next question
 
-Say you have ten minutes and know you keep starting at the top of the same chapter. Open **Learn**, select a group and click **Random review**. You’ll land on a question in one of its notes. You can leave a tricky one unchecked and come back to it later.
+Say you have ten minutes and know you keep starting at the top of the same chapter. In **Learn**, click **Random review** beside a group. You’ll land on a question in one of its notes. You can leave a tricky one unchecked and come back to it later.
 
-- **One group** — select it in **Learn** and click **Random review**. **All groups** — run **Jump to a random question** from the command palette. A note in two groups gets counted once in the combined draw.
+- **One group** — click **Random review** in its row in **Learn**. **All groups** — run **Jump to a random question** from the command palette. A note in two groups gets counted once in the combined draw.
 - **First pass** — as long as any questions have no checks, the draw stays with those questions.
 - **Later rounds** — a question with one check gets twice the weight of a question with two. If another question is available in the chosen round, you won’t get the same one twice in a row.
 - Questions with three checks, skipped questions, and unresolved duplicates stay out of the draw. Jumping never adds a checkmark.
@@ -78,7 +80,7 @@ Mercury.
 
 **Choose what counts.** Right-click a question to skip it, an H2 to skip a section, or a file to manage the entire note. A whole-note choice takes priority over sections, and a section choice takes priority over individual questions. Switch back to individual settings to bring back your earlier choices.
 
-**Review the same note in two groups.** Click the group name in Learn, then **Group this note**, or press `Alt+G`. The same question shares its checks across groups. Click the count beside a group to see its notes and the progress for each pass. The three colors in each progress bar show how many questions have at least one, two, or three checks. You can change the size, shape, and colors under **Appearance**.
+**Review the same note in two groups.** Select the note in each group’s editor or press `Alt+G`. The same question shares its checks across groups. Click the count beside a group to see its notes and the progress for each pass. The three colors in each progress bar show how many questions have at least one, two, or three checks. You can change the size, shape, and colors under **Appearance**.
 
 ## Install or update
 

@@ -22,8 +22,9 @@ function fixture(stored,peer,lang="zh",PluginClass=mod.exports,writeText){
   const doc={querySelectorAll:()=>[],createElement:()=>({
     ownerDocument:doc,children:[],attrs:{},classList:{add(){},toggle(){}},style:{setProperty(){}},
     setAttribute(key,value){this.attrs[key]=String(value)},
-    querySelector(){return null},querySelectorAll(){return []},
-    appendChild(child){this.children.push(child);child.parentElement=this;return child},remove(){},
+    querySelector(selector){for(const child of this.children){if(child.className?.split(" ").includes(selector.slice(1)))return child;const hit=child.querySelector(selector);if(hit)return hit}return null},querySelectorAll(){return []},
+    replaceChildren(){this.children=[]},focus(){},getAttribute(key){return this.attrs[key]},removeAttribute(key){delete this.attrs[key]},
+    appendChild(child){this.children.push(child);child.parentElement=this;return child},remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(n=>n!==this)},
     click(){this.onclick({stopPropagation(){},preventDefault(){}})}
   })}
   Object.assign(p,{
@@ -162,49 +163,49 @@ test("Learn opens a hidden review panel once and never toggles a visible one off
     assert.deepEqual(changes,[true])
   }
 })
-test("compact review actions stay scoped to the chosen group and preserve check-ins",()=>{
+test("empty and populated groups stay on the same panel with identical editing, modes and keyboard actions",()=>{
   const {p}=fixture(true)
   const deck={id:2,name:"习概"},empty={id:3,name:"空组"}
-  const note={path:"章节.md",members:[deck.id],qs:[{key:"a"},{key:"b"}]}
-  Object.assign(p.s,{decks:[empty,deck],skip:{},sections:{}})
-  p.idx.set(note.path,note)
-  p.lastStudyNote=note.path
-  p.chosenDeck=deck.id
-  p.items=[note]
-  p.dock=p.document.createElement()
+  const note={path:"章节.md",def:2,members:[deck.id],qs:[{key:"a"},{key:"b"}]}
+  Object.assign(p.s,{decks:[empty,deck],skip:{},sections:{},favorites:{b:true}})
+  p.idx.set(note.path,note);p.items=[note];p.dock=p.document.createElement()
   const original=structuredClone(p.s),calls=[]
   p.studyArea.settings=tab=>calls.push(["settings",tab])
-  p.editGroup=(group,seed)=>calls.push(["edit",group,seed])
+  p.editGroup=(...args)=>calls.push(["create",...args])
+  p.showGroup=(...args)=>calls.push(["manage",...args])
   p.randomReview=id=>calls.push(["random",id])
-  const all=node=>[node,...node.children.flatMap(all)]
-  const find=fn=>all(p.dock.children.at(-1)).find(fn)
-  const byName=name=>find(node=>node.attrs["aria-label"]===name)
-  const byClass=cls=>find(node=>node.className?.split(" ").includes(cls))
   p.renderDock()
-  assert.ok(!byClass("sv-kind-name"))
-  assert.equal(byClass("sv-count").textContent,"1 / 2")
-  assert.equal(byClass("sv-meter").attrs["aria-valuenow"],"50")
-  assert.equal(byClass("xr-layer-1").style.width,"50%")
-  const head=byClass("sv-kind")
-  assert.equal(byName("背诵设置"),undefined)
-  assert.equal(head.children[0].attrs["aria-hidden"],"true")
-  assert.equal(head.children[0].title,"背诵组")
-  assert.equal(head.attrs["aria-label"],"背诵组")
-  p.openPreferences()
-  const create=all(head).find(node=>node.textContent==="新建组")
-  create.parentElement.click()
-  const manage=byName("管理背诵组"),random=byName("随机抽背")
-  assert.equal(manage.parentElement,random.parentElement)
-  assert.equal(manage.parentElement,byClass("sv-ops"))
-  manage.click()
-  random.click()
-  assert.deepEqual(calls,[["settings","recall"],["edit",null,note],["edit",deck,undefined],["random",2]])
-  byClass("sv-bank-pick").click()
-  find(node=>node.textContent===empty.name).parentElement.click()
-  assert.equal(p.chosenDeck,empty.id)
-  assert.equal(byName("随机抽背"),undefined)
-  byName("添加背诵笔记").click()
-  assert.deepEqual(calls.at(-1),["edit",empty,undefined])
+  const panel=p.dock.children.at(-1)
+  const rail=panel.querySelector(".sv-mode"),list=panel.querySelector(".sv-group-list")
+  assert.equal(rail.attrs.role,"radiogroup")
+  assert.deepEqual(rail.children.slice(1).map(n=>n.attrs["aria-label"]),["背诵组","收藏题"])
+  const row=(i,key)=>list.children[i].querySelector("."+key)
+  assert.equal(list.children.length,2)
+  assert.equal(row(0,"sv-count").textContent,"0 / 0")
+  assert.equal(row(0,"sv-go").disabled,true)
+  assert.equal(row(1,"sv-count").textContent,"1 / 2")
+  assert.equal(row(1,"sv-meter").attrs["aria-valuenow"],"50")
+  assert.equal(row(1,"xr-layer-1").style.width,"50%")
+  p.openPreferences();panel.querySelector(".sv-tail").click()
+  row(0,"sv-manage").click();row(1,"sv-manage").click();row(1,"sv-go").click()
+  assert.deepEqual(calls,[["settings","recall"],["create"],["manage","notes",empty],["manage","notes",deck],["random",2]])
+  list.scrollTop=45
+  rail.children[2].click()
+  assert.equal(list.children.length,2);assert.equal(list.scrollTop,45)
+  assert.equal(rail.children[2].attrs["aria-checked"],"true")
+  assert.equal(row(0,"sv-count").textContent,"0")
+  assert.equal(row(1,"sv-count").textContent,"1")
+  for(const i of [0,1]){
+    assert.equal(row(i,"sv-fill").style.width,"100%")
+    assert.equal(row(i,"sv-meter").attrs["aria-hidden"],"true")
+    assert.equal(row(i,"sv-meter").title,"")
+    assert.equal(row(i,"sv-manage").parentElement,row(i,"sv-go").parentElement)
+  }
+  row(1,"sv-go").click()
+  assert.deepEqual(calls.at(-1),["random",2])
+  rail.children[2].onkeydown({key:"ArrowLeft",preventDefault(){},stopPropagation(){}})
+  assert.equal(rail.children[1].attrs["aria-checked"],"true")
+  assert.equal(row(1,"sv-count").textContent,"1 / 2")
   assert.deepEqual(p.s,original)
   p.onunload()
 })
