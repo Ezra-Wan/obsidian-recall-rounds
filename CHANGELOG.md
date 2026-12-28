@@ -1,9 +1,10 @@
 # Recall Rounds 更新日志
 
-## 3.4.0 开发版（未发布）
+## 3.4.0
 
 ### Learn 和背诵组
 
+- 暂时移除「操作速查」、内置示例和笔记内教程。已创建的笔记留在原处。
 - 在命令面板搜 `Learn`，或点左侧的 R。面板首次打开时停靠在文件列表下方，随机抽背在主文档区打开原笔记。与 Quiz Rounds 同时启用时共用入口和设置。
 - 所有背诵组都列在首页。点「＋」建组，用铅笔调整笔记。可以跨文件夹勾选，一篇笔记也能加入多个组。只有入组的笔记才显示题旁打卡。
 - 在「个性化」中新增极简模式。进度条缩到数字下方，右侧只留抽背按钮。右键或长按组名仍可管理分组。
@@ -28,7 +29,7 @@
 
 ### English
 
-This development build adds the shared Learn panel, inline group renaming, folder selection, and a favorites switch for each review session. Grouped notes show checkmarks next to each question. You can write a note in the margin, edit an answer in Reading view, and insert a question without renumbering the rest. Learn can check an import, reconnect a missing note, or restore previous checks after you enable matching-title sync. [Installation and upgrade notes](README.md#install-or-update)
+Version 3.4.0 adds the shared Learn panel, inline group renaming, Minimal mode, folder selection and a favorites switch. The built-in examples and walkthrough are temporarily unavailable. Existing notes stay in your vault. Grouped notes show checkmarks next to each question. You can write a note in the margin, edit an answer in Reading view, and insert a question without renumbering the rest. Learn can check an import, reconnect a missing note, or restore previous checks after you enable matching-title sync. [Installation and upgrade notes](README.md#install-or-update)
 
 ## 3.3.0 · Recall Rounds · 2026-12-25
 

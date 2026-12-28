@@ -1,5 +1,5 @@
 const roundsCheck=typeof require==='function'&&require.main===module&&typeof process!=='undefined'&&process.argv?.[2]==='--check'
-const {Plugin,Component,Menu,Modal,Notice,ItemView,MarkdownRenderChild,getLanguage,Platform,setIcon,addIcon,removeIcon,PluginSettingTab,editorInfoField,editorLivePreviewField}=roundsCheck?{}:require("obsidian")
+const {Plugin,Component,Menu,Modal,Notice,ItemView,getLanguage,Platform,setIcon,addIcon,removeIcon,PluginSettingTab,editorInfoField,editorLivePreviewField}=roundsCheck?{}:require("obsidian")
 const colors=["var(--xr-first)","var(--xr-second)","var(--xr-third)"]
 const defaults={autoGroup:0,syncByTitle:false,omitSections:"",omitFiles:"",first:"主组",second:"第二组"}
 const splitList=s=>String(s||"").split(/[,，\n]/).map(x=>x.trim()).filter(Boolean)
@@ -299,7 +299,7 @@ function analyse(file,list,s,old=legacyByFile(s)){
 function wrapPrompts(root,sources,prefixes,note){
  const promptLines=new Set(note.qs.filter(q=>!q.level).map(q=>q.line))
  for(const p of root.querySelectorAll(".markdown-preview-view p")){
-  if(p.closest(".internal-embed,.markdown-embed,blockquote,.callout,li,.xr-demo-guide")||p.querySelector(".xr-qline")||!prefixes.some(token=>p.textContent.includes(token)))continue
+  if(p.closest(".internal-embed,.markdown-embed,blockquote,.callout,li")||p.querySelector(".xr-qline")||!prefixes.some(token=>p.textContent.includes(token)))continue
   const source=sources.get(p)
   const rows=[[]]
   let afterBreak=false
@@ -452,6 +452,7 @@ function writingParts(note,q,lines=note.rev.split("\n"),from=0){
    if(raw.length>=fence.length&&raw.split("").every(ch=>ch===fence[0]))fence=""
    continue
   }
+  // Older notes may end with a guide fence. Never replace it as part of an answer.
   if(quizBoundary.test(raw)||/^(?:-{3,}|\*{3,}|_{3,}|\x60{3,}(?:question-review-guide|recall-rounds-guide))$/.test(raw)||remarkHeading.test(raw)){
    end=i;break
   }
@@ -1098,7 +1099,7 @@ class ReadingMargin{
    const stop=c.entries.find(r=>r.line>q.line&&(r.base||r.level&&r.level<=(q.level||3)))?.line??Infinity
    let cursor=block.nextElementSibling
    while(cursor){
-    if(cursor.matches(".xr-create-here,.mod-footer,.markdown-preview-pusher,.metadata-container,hr,.el-hr,.el-pre .xr-demo-guide"))break
+    if(cursor.matches(".xr-create-here,.mod-footer,.markdown-preview-pusher,.metadata-container,hr,.el-hr"))break
     const next=cursor.querySelector("h1,h2,h3,h4,h5,h6,.xr-qline")
     const nextRow=p.targets.get(next)?.row
     if(boundaries.has(cursor)&&(!nextRow||nextRow.line>=stop))break
@@ -1109,7 +1110,7 @@ class ReadingMargin{
     const caption=callout?.querySelector(".callout-title-inner")?.textContent.trim()
     if(q.hasRemark&&!body.length&&/^(背诵备注|Recall notes?)$/i.test(caption||"")){
      cursor.classList.add("xr-source-note")
-    }else if(!cursor.matches(".is-collapsed,.mod-header")&&!cursor.querySelector(".xr-demo-guide")){
+    }else if(!cursor.matches(".is-collapsed,.mod-header")){
      body.push(cursor)
     }
     cursor=cursor.nextElementSibling
@@ -1840,7 +1841,6 @@ const guideCommands=[
  {id:"new-group",name:"新建背诵组",en:"Create a group",run:p=>p.editGroup(null,p.activeItem())},
  {id:"manage-groups",name:"管理背诵组",en:"Manage groups",run:p=>p.showGroup("pick",null,null)},
  {id:"review-settings",name:"背诵设置",en:"Review settings",run:p=>p.openPreferences()},
- {id:"quick-guide",name:"操作速查 · 打开太空示例",en:"Quick guide · Open Space example",run:p=>p.showSpaceDemo()},
  {id:"random-review",name:"随机跳题",en:"Jump to a random question",run:p=>p.randomReview()}
 ]
 // Each indexed note contributes once, even when it belongs to several groups.
@@ -1905,299 +1905,10 @@ function resolveGuideLanguage(mode){
  }
  return "en"
 }
-// The diagrams are drawn from fixed UI primitives. No note text, user answers,
-// remote assets or vault APIs are needed for a practice run.
-function drawLessonFrame(doc,lesson,step,choice) {
-  const node=(parent,tag,attrs={},content)=>{
-    const child=doc.createElementNS('http://www.w3.org/2000/svg',tag);
-    for(const [key,value] of Object.entries(attrs))child.setAttribute(key,String(value));
-    if(content!=null)child.textContent=content;
-    if(parent)parent.appendChild(child);
-    return child;
-  };
-  const W=360,H=190;
-  const svg=node(null,'svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':step===4?lesson.action(choice):lesson.alt[step]});
-  const ink='#f9d583',purple='#b9a4fc',fg='#e4e4e6',muted='#b0afb6';
-  const rect=(x,y,w,h,fill,r=0,stroke='none')=>node(svg,'rect',{x,y,width:w,height:h,fill,rx:r,stroke});
-  const text=(x,y,value,size=14,fill=fg,weight=450,anchor='start')=>
-    node(svg,'text',{x,y,'font-size':size,fill,'font-weight':weight,'text-anchor':anchor},value);
-  const line=(d,stroke=muted,width=1.7,fill='none',transform,opacity=1)=>
-    node(svg,'path',{d,stroke,'stroke-width':width,'stroke-linecap':'round','stroke-linejoin':'round',fill,opacity,...(transform?{transform}:{})});
-  const icon=(x,y,path,color=muted,size=17,width=1.8)=>line(path,color,width,'none',`translate(${x} ${y}) scale(${size/24})`);
-  const logo=(x,y,s)=>{
-    icon(x,y,'M2.75 11.15 A9.3 9.3 0 1 0 11.33 2.72',purple,s,2.53);
-    icon(x,y,'M9.1 8.3 V16.6 M9.1 13.97 C9.1 10.56 11.76 8.15 15.07 8.15',purple,s,2.92);
-    node(svg,'circle',{cx:x+s*5.45/24,cy:y+s*5.4/24,r:s*1.64/24,fill:'#77d8b7'});
-  };
-  // A transparent opening in the scrim keeps the actual control legible.
-  function spot(x,y,w,h,r=6,opacity=.47) {
-    const d=`M0 0H360V190H0Z M${x+r} ${y}h${w-2*r}q${r} 0 ${r} ${r}v${h-2*r}q0 ${r} ${-r} ${r}h${2*r-w}q${-r} 0 ${-r} ${-r}v${2*r-h}q0 ${-r} ${r} ${-r}Z`;
-    node(svg,'path',{d,fill:'#050507','fill-opacity':opacity,'fill-rule':'evenodd'});
-  }
-  function ring(x,y,w,h,tilt=-7) {
-    const transform=`translate(${x} ${y}) rotate(${tilt}) scale(${w/100} ${h/100})`;
-    const nib=(d,width,opacity)=>line(d,ink,width,'none',transform,opacity).setAttribute('vector-effect','non-scaling-stroke');
-    nib('M30 -44 C-15 -64 -56 -32 -50 8 C-44 57 21 62 45 25 C63 -5 39 -49 -12 -49',2.35,.97);
-    nib('M-47 19 C-34 60 28 57 45 30 M-17 -46 C4 -51 32 -40 43 -22',1.2,.75);
-  }
-  function arrow(tail,head) {
-    line(tail,ink,2.15);line(head,ink,2.65);
-  }
-  rect(0,0,W,H,'#202022');
-  const {en,quiz}=lesson;
-  if(step===0){
-    rect(0,0,46,H,'#28282a');rect(45,0,1,H,'#3d3d40');
-    rect(46,0,314,37,'#29292c');rect(46,36,314,1,'#3a3a3c');
-    icon(14,11,'M4 4h16v16H4zM10 4v16',muted,18);
-    icon(14,50,'M10 17a7 7 0 1 1 .01 0 M15 15l6 6',muted,18);
-    icon(14,84,'M4 6h6l2 2h8v12H4zM4 11h16',muted,18);
-    logo(11,116,24);
-    icon(14,160,'M4 5v14l8-5 8 5V5Z',muted,18);
-    icon(62,10,'M3 5c4-1 6 0 9 2 3-2 6-3 9-2v14c-3-1-6 0-9 2-3-2-6-3-9-2ZM12 7v14',muted,16);
-    text(86,23,lesson.note,13);
-    text(71,78,lesson.note,21,fg,650);
-    text(72,110,lesson.question,en?12.3:14,fg,500);
-    rect(72,126,quiz?160:200,6,'#504f56',3);
-    rect(72,143,quiz?120:160,6,'#46464b',3);
-    spot(6,111,34,34,8,.53);ring(23.5,128,41,43,-20);
-    arrow('M133 164 Q97 170 53 139','M66 138 Q57 138 51 138 L58 150');
-    line('M45 104l4 -7M52 110l9 -4',ink,2);
-  }else if(step===1){
-    logo(19,14,20);text(47,29,quiz?'Quiz':'Recall',15,fg,600);
-    icon(318,15,'M6 9l6 6 6-6',muted,18);
-    lesson.panel({rect,text,icon,line,fg,muted,purple});
-    spot(293,82,31,34,7,.42);ring(309,99,45,45,9);
-    arrow('M218 151 C247 155 264 149 290 122','M275 125 Q284 123 291 120 L289 134');
-    line('M331 79l6 -7M336 88l9 -3',ink,2);
-  }else{
-    lesson.detail({rect,text,icon,line,spot,ring,arrow,fg,muted,purple,ink},step,choice);
-  }
-  return svg;
-}
-
-function recallLesson(language){
-  const en=language==='en';
-  const question=en?'Which planet is known as the Red Planet?':'哪颗行星被称为“红色星球”？';
-  return {
-    en,note:en?'Space':'太空',question,
-    steps:en?['Open Learn','Draw a question','Reveal the answer','Check the first box']:['打开 Learn','随机抽背','展开答案','点第一格打卡'],
-    alt:en?['Click the round R in the ribbon to open Learn','Click the shuffle icon next to a review group','Recall the answer, then click Show answer','Click the first checkbox next to the question']:
-      ['点击左侧的圆形 R，打开 Learn','点击背诵组右侧的交叉箭头，随机抽背','先想一遍答案，再点展开答案','点击题目旁的第一个方格，记录第一遍'],
-    hints:en?['The round R on the left','The crossing arrows','Recall it first','One check per review']:['左侧栏的圆形 R','组名旁的交叉箭头','先想一遍，再核对','每背一遍，勾一格'],
-    panel({rect,text,icon,fg,muted}){
-      rect(22,43,74,28,'#343434',7);rect(24,45,35,24,'#2f5749',5);
-      icon(33,48,'M3 5c4-1 6 0 9 2 3-2 6-3 9-2v14c-3-1-6 0-9 2-3-2-6-3-9-2ZM12 7v14','#46d5a3',17,2.15);
-      icon(68,48,'M12 2l3.1 6.35 7 1-5.05 4.95 1.2 7L12 18l-6.25 3.3 1.2-7L1.9 9.35l7-1Z',muted,17,1.9);
-      icon(300,48,'M5 12h14M12 5v14',muted,18,1.9);
-      text(22,97,en?'Space':'随手背',16,fg,600);
-      text(235,97,'0 / 3',14,fg,500,'end');
-      rect(22,108,213,6,'#4a4a4d',3);
-      rect(259,84,65,30,'#38383c',6);
-      icon(267,90,'M3 5h3m3 0h11M3 11h3m3 0h5M3 17h3m4 4 1-4 8-8 3 3-8 8z',fg,18);
-      rect(294,84,30,30,'#357d67',6);
-      icon(300,90,'M3 6h2c6.7 0 6.7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2.1 0 3.6-1.5 5-3.5M14 9.5c1.3-2 2.5-3.5 4.5-3.5H21m-3-3 3 3-3 3','#fff',18,2.1);
-    },
-    detail({rect,text,icon,ring,spot,arrow,muted,fg},step){
-      const reveal=step>=3,teal='#80d9bd';
-      text(23,26,en?'Space   /   Solar System':'太空   /   太阳系',12,muted);
-      if(en){
-        text(23,53,'Which planet is known as',15.5,fg,600);
-        text(23,73,'the Red Planet?',15.5,fg,600);
-      }else text(23,68,question,16,fg,650);
-      ['#7bceb2','#71a7dd','#b197dd'].forEach((c,i)=>rect(260+i*26,55,16,16,'#262626',4,c));
-      rect(23,95,309,reveal?73:42,'#233933',6);
-      icon(35,106,'M9 18c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9ZM10 22h4',teal,18);
-      text(62,121,en?'Show answer':'展开答案',14,teal,600);
-      icon(en?161:126,107,reveal?'M6 9l6 6 6-6':'M9 6l6 6-6 6',teal,16);
-      if(reveal){
-        text(36,151,en?'Mars.':'火星。',15,fg,500);
-        if(step===4){
-          rect(260,55,16,16,'#338867',4);
-          icon(261,56,'M5 12l5 5L20 6','#fff',14,3);
-          return;
-        }
-        spot(254,49,28,28,6,.34);ring(268,63,35,36,12);
-        arrow('M212 136 Q256 131 265 86','M255 96 L266 84 L271 99');
-      }else{
-        spot(24,96,en?166:128,40,7,.39);
-        ring(en?106:88,116,en?179:151,58,-4);
-        if(en)arrow('M278 155 Q229 159 200 133','M212 134 L199 131 L204 145');
-        else arrow('M260 156 Q211 162 170 132','M184 132 L168 130 L174 145');
-      }
-    },
-    action:()=>en?'First review recorded in the demo.  1 / 3':'已打卡一题　1 / 3'
-  };
-}
-
-// One note can host multiple independent demos. Only the focused demo handles
-// keys. Nothing is registered on the workspace, and no answer reaches storage.
-function mountRoundsGuide(host,makeLesson){
-  const doc=host.ownerDocument;
-  const add=(parent,tag,name,label)=>{
-    const item=doc.createElement(tag);
-    item.className=name;
-    if(label!=null)item.textContent=label;
-    parent.appendChild(item);
-    return item;
-  };
-  const root=add(host,'section','rounds-tutor');
-  const button=(parent,name,label,fn)=>{
-    const b=add(parent,'button',name,label);
-    b.type='button';
-    b.addEventListener('click',e=>{e.stopPropagation();fn()});
-    return b;
-  };
-  let lesson,step=-1,choice=-1,held=false;
-  function show(next,focus=true){
-    if(next!==3)held=false;
-    if(next===-1||step===-1)lesson=makeLesson();
-    if(next<=2)choice=-1;
-    if(next===3&&lesson.quiz&&choice<0)choice=1;
-    step=next;
-    const {en,quiz,steps,alt}=lesson;
-    const title=en?'Review a question':quiz?'刷一道选择题':'背一道大题';
-    root.replaceChildren();
-    root.className='rounds-tutor'+(step>=0?' rt-active':'');
-    root.lang=en?'en':'zh-CN';
-    root.setAttribute('aria-label',title);
-    const head=add(root,'div','rt-head');
-    if(step<0){
-      add(head,'strong','rt-title',title);
-      const start=button(head,'rt-start',en?'Try it':'跟着做',()=>show(0));
-      const board=add(root,'div','rt-board');
-      steps.forEach((label,index)=>{
-        const tile=button(board,'rt-tile',null,()=>show(index));
-        tile.setAttribute('aria-label',(en?'Practice step ':'试一试，第 ')+(index+1)+(en?' · ':' 步，')+alt[index]);
-        tile.appendChild(drawLessonFrame(doc,lesson,index,index===3?1:-1));
-        const caption=add(tile,'span','rt-caption');
-        add(caption,'span','rt-number','0'+(index+1));
-        add(caption,'span','rt-caption-text',label);
-      });
-      if(focus)start.focus({preventScroll:true});
-      return;
-    }
-    const end=step===4;
-    const heading=add(head,'strong','rt-title',end?title:steps[step]);
-    heading.setAttribute('aria-live','polite');
-    if(!end)add(head,'span','rt-page',`${step+1} / 4`);
-    const leave=button(head,'rt-exit','×',()=>show(-1));
-    leave.setAttribute('aria-label',en?'Exit tutorial':'退出演示');
-    leave.title=leave.getAttribute('aria-label')+' (Esc)';
-    const scene=add(root,'div','rt-scene');
-    scene.appendChild(drawLessonFrame(doc,lesson,step,choice));
-    const foot=add(root,'div','rt-foot');
-    const status=add(foot,'span','rt-status',end?lesson.action(choice):lesson.hints[step]);
-    status.setAttribute('role','status');
-    scene.scrollIntoView?.({block:'nearest',inline:'nearest'});
-    if(end){
-      const replay=button(foot,'rt-start',en?'Replay':'再来一次',()=>show(0));
-      replay.focus({preventScroll:true});
-      return;
-    }
-    const back=button(foot,'rt-back',step===0?(en?'Overview':'图解'):(en?'Back':'上一步'),()=>show(step-1));
-    back.setAttribute('aria-label',back.textContent);
-    const target=(x,y,w,h,label,fn,primary=true)=>{
-      const b=button(scene,'rt-target',null,fn);
-      b.setAttribute('aria-label',label);
-      b.style.left=x/3.6+'%';b.style.top=y/1.9+'%';
-      b.style.width=w/3.6+'%';b.style.height=h/1.9+'%';
-      if(primary){
-        b.className+=' rt-circled';
-        b.focus({preventScroll:true});
-      }
-      return b;
-    };
-    const nextStep=()=>show(step+1);
-    if(step===0)target(1,106,45,45,alt[0],nextStep);
-    else if(step===1)target(289,78,42,42,alt[1],nextStep);
-    else if(quiz){
-      if(step===2){
-        scene.tabIndex=-1;
-        scene.setAttribute('role','group');
-        scene.setAttribute('aria-label',alt[2]);
-        scene.focus({preventScroll:true});
-      }
-      lesson.options.forEach((label,i)=>{
-        const row=target(22,55+i*22,312,22,lesson.keys[i]+' '+label,()=>choose(i),false);
-        row.setAttribute('aria-pressed',String(choice===i));
-        row.setAttribute('aria-keyshortcuts',lesson.keys[i]);
-      });
-      if(step===3)target(200,144,139,40,'确认答案',nextStep).setAttribute('aria-keyshortcuts','Space');
-    }else if(step===2)target(23,94,309,45,alt[2],nextStep);
-    else target(249,44,34,38,alt[3],nextStep);
-  }
-  function choose(i){choice=i;show(3)}
-  const external=e=>e.defaultPrevented||e.isComposing||e.keyCode===229||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey;
-  root.addEventListener('compositionstart',()=>{held=false});
-  root.addEventListener('focusout',e=>{if(e.relatedTarget&&!root.contains(e.relatedTarget))held=false});
-  root.addEventListener('keyup',e=>{
-    if(!held||e.key!==' ')return;
-    held=false;
-    if(external(e)||doc.hidden||doc.hasFocus?.()===false)return;
-    e.preventDefault();e.stopPropagation();
-    if(step===3&&lesson.quiz)show(4);
-  });
-  root.addEventListener('keydown',event=>{
-    if(step<0||external(event)||event.key==='Tab'){held=false;return}
-    let apply;
-    if(event.key==='Escape')apply=()=>show(-1);
-    else if(step<4&&event.key==='ArrowLeft')apply=()=>show(step-1);
-    else if(lesson.quiz&&(step===2||step===3)){
-      if(event.key===' '&&(event.target.classList.contains('rt-scene')||event.target.classList.contains('rt-target'))){
-        event.preventDefault();event.stopPropagation();
-        if(!event.repeat)held=true;
-        return;
-      }
-      const i=lesson.keys.indexOf(event.key.toUpperCase());
-      if(i>=0&&event.key.length===1)apply=()=>choose(i);
-    }
-    if(!apply)return;
-    event.preventDefault();
-    event.stopPropagation();
-    if(!event.repeat)apply();
-  });
-  show(-1,false);
-}
-
-function setupGuide(plugin){
+function setupLanguage(plugin){
  const stored=getGuidePref(plugin,"language")
  plugin.guideMode=["zh","en"].includes(stored)?stored:"auto"
  plugin.guideLang=resolveGuideLanguage(plugin.guideMode)
- plugin.guideBlocks=new Set()
- plugin.registerMarkdownCodeBlockProcessor?.("recall-rounds-guide",(source,host,ctx)=>{
-  if(source.trim()){el(host,"",source,"pre");return}
-  const render=()=>{
-   host.replaceChildren()
-   mountRoundsGuide(host,()=>recallLesson(plugin.guideLang))
-  }
-  if(MarkdownRenderChild&&ctx?.addChild){
-   const owner=new MarkdownRenderChild(host)
-   const update=()=>{if(host.firstElementChild?.lang!==(plugin.guideLang==="zh"?"zh-CN":"en"))render()}
-   plugin.guideBlocks.add(update)
-   owner.register(()=>plugin.guideBlocks.delete(update))
-   ctx.addChild(owner)
-  }
-  render()
- })
- plugin.registerMarkdownCodeBlockProcessor?.("question-review-guide",(source,host,ctx)=>{
-  // Only an explicitly empty guide block opts in. Never hide code a user wrote.
-  if(source.trim()){el(host,"",source,"pre");return}
-  const root=el(host,"xr-demo-guide",null,"section")
-  const render=()=>{
-   root.hidden=plugin.studyVisible===false
-   if(root.hidden)return
-   const sourceText=ctx?.getSectionInfo?.(host)?.text??plugin.raw?.get(ctx?.sourcePath)?.list.rev
-   const exampleLang=sourceText&&["zh","en"].find(lang=>matchesSpaceExample(sourceText,lang))
-   renderDemoGuide(root,plugin,exampleLang)
-  }
-  plugin.guideBlocks.add(render)
-  if(MarkdownRenderChild&&ctx?.addChild){
-   const owner=new MarkdownRenderChild(host)
-   owner.register(()=>plugin.guideBlocks.delete(render))
-   ctx.addChild(owner)
-  }
-  render()
- })
  if(typeof window!=="undefined"&&plugin.registerDomEvent)plugin.registerDomEvent(window,"languagechange",()=>{
   if(plugin.guideMode==="auto")setGuideMode(plugin,"auto",false)
  })
@@ -2209,175 +1920,11 @@ function setGuideMode(plugin,mode,persist=true){
  if(plugin.guideLang===next)return
  plugin.guideLang=next
  plugin.renderStudyToggle()
- for(const render of plugin.guideBlocks)render()
  plugin.paint()
  plugin.redraw?.()
  plugin.settingsTab?.refreshLanguage()
  plugin.lookTab?.refreshLanguage()
  if(plugin.s?.pendingRules)plugin.showRuleBanner()
-}
-// These are ordinary editable notes. Localize the example when it is opened,
-// never by translating a user's file or changing the question index.
-function matchesSpaceExample(text,language){
- const clean=revision(text).trim()
- return [false,true].some(legacy=>clean===spaceExample(language,legacy).text.trim())
-}
-function spaceExample(language,legacy=false){
- const zh=language==="zh"
- const name=zh?"太空":"Space"
- const rows=zh?[
-  ["### 哪颗行星被称为“红色星球”？","火星。"],
-  ["Q：地球唯一的天然卫星是什么？","月球。"],
-  ["问：离地球最近的恒星是哪颗？","太阳。"],
-  ["Q: 阳光从太阳到达地球大约需要多久？","约 8 分 20 秒。"],
-  ["#### 太阳系中哪颗行星离太阳最远？","海王星。"]
- ]:[
-  ["### Which planet is known as the Red Planet?","Mars."],
-  ["Q: What is Earth's only natural satellite?","The Moon."],
-  ["Question: Which star is closest to Earth?","The Sun."],
-  ["Q: How long does it take for sunlight to reach Earth?","About 8 minutes and 20 seconds."],
-  ["#### Which planet is farthest from the Sun?","Neptune."]
- ]
- const questions=rows.map(([question,answer])=>legacy?question+"\n"+answer:
-  question+"\n\n> [!tip]- "+(zh?"展开答案":"Show answer")+"\n> "+answer)
- const text=[...(legacy?[]:["```recall-rounds-guide\n```"]),
-  zh?"## 太阳系":"## The Solar System",...questions,"```question-review-guide\n```\n"].join("\n\n")
- return {name,text}
-}
-function renderDemoGuide(root,plugin,exampleLang){
- const t=localText(plugin)
- root.replaceChildren()
- root.lang=plugin.guideLang
- const title=t("试一试","Try it out")
- root.setAttribute("aria-label",title)
- const head=el(root,"xr-demo-head")
- el(head,"",title,"strong")
- keyboardButton(head,"xr-demo-open",t("背诵设置","Review settings"),()=>plugin.openPreferences())
-
- // Render authored text as DOM nodes. Snippets here are never Markdown questions.
- const code=text=>({tag:"code",text}),bold=text=>({tag:"strong",text})
- function line(parent,tag,...parts){
-  const node=el(parent,"",null,tag)
-  for(const part of parts){
-   if(typeof part==="string")node.append(part)
-   else el(node,"",part.text,part.tag)
-  }
-  return node
- }
- const paragraph=(parent,...parts)=>line(parent,"p",...parts)
- const item=(parent,...parts)=>line(parent,"li",...parts)
- const list=el(root,"xr-demo-list",null,"dl")
- function topic(zh,en){
-  el(list,"",t(zh,en),"dt")
-  return el(list,"",null,"dd")
- }
- // A block copied to another note must not make claims about that note's totals.
- if(!exampleLang){
-  const check=topic("如何打卡和撤销？","How do I record or undo a review?")
-  paragraph(check,t(
-   "每道题末尾的三个方格分别记录第一遍、第二遍和第三遍复习。勾选第一格，这道题就会计入已背进度。再次点击最后一个已勾选的方格，可以撤销一次打卡。",
-   "The three boxes after each question track your first, second and third reviews. Check the first box to count the question as done. Click the last checked box again to undo one review."))
-  const match=topic("如何让插件识别更多题目？","How can I include more questions?")
-  paragraph(match,t("默认识别三级标题（H3）和以 ","By default, the plugin recognizes level 3 headings (H3) and lines beginning with "),
-   code("Q:"),t(" 或 "," or "),code("Q："),t(" 开头的题目。","."))
-  paragraph(match,t(
-   "在「背诵设置 → 题目识别」中添加标题级别或行首前缀。核对题数后保存。",
-   "Add heading levels or line prefixes in Review settings → Question matching. Check the total before saving."))
-  const escape=topic("如何避免普通文字被识别为题目？","How can I show a prefix as ordinary text?")
-  paragraph(escape,t("如果你希望在行首使用 ","To start a line with "),code("Q:"),
-   t("，但不希望它被识别为题目，可以在冒号前插入反斜杠，写成 "," without creating a question, insert a backslash before the colon and type "),
-   code("Q\\:"),t("。阅读时仍会正常显示为 ",". In reading view, it still appears as "),code("Q:"),t("。","."))
-  return
- }
-
- const review=topic("如何打卡和撤销？","How do I record or undo a review?")
- paragraph(review,t(
-  "第一格计入题数，后两格记录复习次数。再点最后一个勾可撤销一次。",
-  "The first check counts the question once. The next two track repeat reviews. Click the last check to undo it."))
- const practice=el(review,"xr-demo-practice")
- practice.setAttribute("role","group")
- practice.setAttribute("aria-label",t("打卡示例，不保存","Practice checkmarks, not saved"))
- const sample=el(practice,"xr-ctrl",null,"span")
- styleChecks(sample,plugin.s.options.appearance)
- const track=el(practice,"xr-track",null,"span")
- track.setAttribute("aria-hidden","true")
- styleChecks(track,plugin.s.options.appearance)
- const fill=el(track,"xr-fill",null,"span")
- const outcome=el(practice,"",null,"output")
- outcome.setAttribute("aria-label",t("示例进度","Example progress"))
- let round=0
- const updatePractice=()=>{
-  outcome.textContent=(round?1:0)+" / 3"
-  fill.style.width=(round?100/3:0)+"%"
-  fill.style.background=colors[Math.max(0,round-1)]
-  for(const [i,tick] of ticks.entries()){
-   tick.setAttribute("aria-pressed",String(i<round))
-   tick.setAttribute("aria-label",round===i+1?t("撤销一次","Undo one review"):t("记为 "+(i+1)+" 遍","Set review count to "+(i+1)))
-  }
- }
- const ticks=colors.map((color,i)=>{
-  const tick=keyboardButton(sample,"xr-btn","✓",()=>{round=nextRound(round,i+1);updatePractice()})
-  tick.style.setProperty("--xr-color",color)
-  return tick
- })
- updatePractice()
-
- const jump=topic("怎样随机抽背？","How do I draw a question?")
- paragraph(jump,t(
-  "在 Learn 点背诵组旁的随机抽背按钮。要从全部组抽题，在命令面板搜索「随机跳题」。同一篇笔记只算一次。",
-  "In Learn, click Random review beside a group. For all groups, run Jump to a random question from the command palette. Each note counts once."))
- paragraph(jump,t(
-  "普通抽背优先抽没背过的题，跳过三勾、免背和暂时无法区分的题。拨到星标后只抽收藏题，三勾题也能再抽。",
-  "Regular review starts with unseen questions and skips questions with three checks, exclusions or ambiguous titles. Switch to the star to draw favorites, including those with three checks."))
-
- const match=topic("为什么只识别了三道题？","Why are only three questions recognized?")
- paragraph(match,t("先按 Alt+G 将本篇加入背诵组。默认识别下面两种格式。","Use Alt+G to add this note to a group. Two formats are recognized by default."))
- const formats=el(match,"",null,"ul")
- item(formats,t("三级标题（H3）。在行首输入 ","A level 3 heading (H3). Type "),code("###"),t("，加一个空格，再写题目。"," followed by a space, then write your question."))
- item(formats,t("以 ","A line that starts with "),code("Q:"),t(" 或 "," or "),code("Q："),t(" 开头的题目。","."))
- // The UI language may change without translating the open note.
- const prefix=exampleLang==="zh"?"问：":"Question:"
- paragraph(match,t("第三题以 ","The third question starts with "),code(prefix),t(
-  " 开头，最后一题用了四级标题。",
-  ". The last one uses a level 4 heading."))
- const steps=el(match,"",null,"ol")
- item(steps,t("打开","Open "),bold(t("背诵设置","Review settings")),t("，在「题目识别」里勾选 H4，保留 H3。"," and select H4 alongside H3 under Question matching."))
- item(steps,t("在「行首前缀」末尾加一个逗号，再输入 ","Append a comma and "),code(prefix),t("。"," to Line prefixes."))
- item(steps,t("核对全库题数，点「保存」。本篇应从 3 题变成 5 题。","Check the vault total and save. This note should now have five questions instead of three."))
- paragraph(match,t(
-  "规则会应用到整个库。回到笔记后可选「保留」或「恢复原规则」。",
-  "The rules affect the whole vault. Back in your notes, select Keep or Restore previous rules."))
-
- const escape=topic("如何让行首的 Q: 保持为普通文字？","How do I start a line with Q: without creating a question?")
- paragraph(escape,t("在冒号前加反斜杠。阅读时仍显示 ","Use a backslash before the colon. Reading view still shows "),code("Q:"),t("。","."))
- line(escape,"pre",code("Q\\: "+t("从太空中看地球是什么样子的？","What did Earth look like from space?")))
-
- const groups=topic("如何分组和免背？","How do I group notes or skip questions?")
- paragraph(groups,t(
-  "在 Learn 点「＋」新建组，点铅笔调整笔记。双击组名或右键选「重命名」可直接改名。按 Alt+G 调整当前笔记的分组，各组共用这篇笔记的打卡记录。",
-  "In Learn, click the plus to create a group or the pencil to change its notes. Double-click the name or right-click and choose Rename to edit it in place. Use Alt+G to choose groups for this note. They share its checks."))
- paragraph(groups,t(
-  "右键题目可免背，右键二级标题可整节免背。要恢复逐题选择，在同一菜单选「按条目管理」。",
-  "Right-click a question to skip it or a level 2 heading to skip a section. Choose Use question settings to restore individual choices."))
- paragraph(groups,t(
-  "删除分组默认保留打卡记录。清除时只影响该组独有的记录，笔记原文保留。",
-  "Deleting a group keeps progress by default. Only records unique to the group can be cleared. Notes stay intact."))
- paragraph(groups,t("在「背诵设置 → 自定义快捷键」中配置按键。","Set shortcuts under Review settings → Customize hotkeys."))
- const keys=el(groups,"xr-demo-keys")
- guideBindings(plugin).then(({keys:bindings,known})=>{
-  if(!known||!root.contains(keys))return
-  const pick=bindings["quick-group"][0],create=bindings["new-group"][0]
-  function hint(label,shortcut,then){
-   if(!shortcut)return
-   const row=el(keys,"xr-demo-key")
-   el(row,"",label,"span")
-   el(row,"",shortcut,"kbd")
-   if(then){row.append(" → ");el(row,"",then,"kbd")}
-  }
-  hint(t("随机跳题","Jump to a random question"),bindings["random-review"][0])
-  hint(t("新建背诵组","Create a group"),create||pick,create?null:"C")
-  hint(t("加入或移出当前笔记","Add or remove this note"),pick,"1–9")
- })
 }
 function asKeycap(combo,mac){
  if(!Array.isArray(combo?.modifiers)||!combo.key)return ""
@@ -2953,16 +2500,6 @@ class Options{
    const device=el(body,"xr-pref-section sv-pref-section xr-device-prefs",null,"section")
    const head=el(device,"sv-group-head")
    el(head,"",t("通用","General"),"h3")
-   const example=keyboardButton(head,"xr-space-open sv-text-button",t("操作速查","Quick guide"),async()=>{
-    example.disabled=true
-    this.keepDraft=true
-    const file=await p.showSpaceDemo()
-    const settings=p.app.setting
-    if(file&&this.page===page&&settings?.activeTab===this.ownerTab)settings.close?.()
-    else this.keepDraft=false
-    example.disabled=false
-   })
-   example.title=t("打开太空示例。首次打开会在当前库创建示例笔记。","Open the Space example. The first visit creates a note in this vault.")
    languagePicker(device,p,t)
    hotkeySettings(device,this,t)
   }
@@ -3013,7 +2550,7 @@ module.exports=class Study extends Plugin{
    const tracked=Object.keys(this.s.marks).length||Object.keys(this.s.skip).length
    this.s.options.matching=matchingRules(tracked?legacyMatching:undefined)
   }
-  setupGuide(this)
+  setupLanguage(this)
   if(!stored.decks&&!stored.options?.first)this.s.options.first=this.guideLang==="en"?"Default review group":"默认背诵组"
   setupGroups(this.s)
   this.indexed=false;this.seq=0;this.raw=new Map();this.items=[];this.idx=new Map();this.version=0;this.queue=Promise.resolve()
@@ -3151,7 +2688,6 @@ module.exports=class Study extends Plugin{
   }
   // Live Preview is owned by CodeMirror. Update its decorations, never its DOM.
   this.redraw?.()
-  for(const render of this.guideBlocks||[])render()
  }
  restoreDisplaced(draft){
   // Restore only records that matching displaced, never later changes to the same key.
@@ -3950,25 +3486,6 @@ module.exports=class Study extends Plugin{
   }
   frame=win.requestAnimationFrame(find)
  }
- async openSpaceDemo(){
-  const {vault,workspace}=this.app
-  const {name,text}=spaceExample(this.guideLang)
-  // Reuse an untouched example. Leave namesakes and edited copies alone.
-  let file
-  for(let n=1;;n++){
-   const path=name+(n===1?"":" "+n)+".md"
-   file=vault.getAbstractFileByPath(path)
-   if(!file){file=await vault.create(path,text);break}
-   if(file.extension==="md"&&matchesSpaceExample(await vault.cachedRead(file),this.guideLang))break
-  }
-  const open=workspace.getLeavesOfType("markdown").find(leaf=>leaf.view.file===file)
-  if(open){
-   await workspace.revealLeaf(open)
-   // Revealing a tab alone can leave the previously active note as the command target.
-   workspace.setActiveLeaf?.(open,{focus:true})
-  }else await workspace.getLeaf("tab").openFile(file,{active:true,state:{mode:"preview"}})
-  return file
- }
  // Keep confirmations visible when a note check or import draft hides the group panel.
  bannerParent(){return this.dock?.closest?.(".sv-panel")||this.dock}
  placeBanner(bar){
@@ -4095,15 +3612,6 @@ module.exports=class Study extends Plugin{
   back.focus({preventScroll:true})
  }
  async openPreferences(){return this.studyArea?.settings("recall")}
- async showSpaceDemo(){
-  if(this.openingDemo)return
-  this.openingDemo=true
-  try{
-   return await this.openSpaceDemo()
-  }catch{
-   if(Notice)new Notice(localText(this)("无法打开太空示例，请检查当前库是否可写。","Couldn’t open the Space example. Check that you can create notes in this vault."))
-  }finally{this.openingDemo=false}
- }
  registerGroups(){
   if(!this.addCommand)return
   for(const {id,name,en,keys,run} of guideCommands){
@@ -4582,7 +4090,6 @@ module.exports=class Study extends Plugin{
   this.syncBanner?.remove()
   this.settingsTab?.hide()
   this.lookTab?.hide()
-  this.guideBlocks.clear()
   for(const path of this.noteEdits?.keys()||[])this.stopEdit(path)
   this.cancelTarget?.()
   this.dead=true
