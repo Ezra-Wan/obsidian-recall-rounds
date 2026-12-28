@@ -37,7 +37,7 @@ const revision=text=>text.includes("\r")?text.replace(/\r\n/g,"\n"):text
 // numbers, including when the metadata cache is not ready. No peer is needed.
 const quizBoundary=/^<!--\s*(\/?)\s*quiz\s*-->$/i
 function quizLineMask(text){
- if(!/<!--[ \t]*\/?[ \t]*quiz[ \t]*-->/i.test(text))return null
+ if(!text.includes("<!--")&&!text.includes("%%"))return null
  const lines=text.split(/\r?\n/),ignore=new Uint8Array(lines.length)
  let yaml=false,fence="",comment="",first=-1,depth=0
  for(let i=0;i<lines.length;i++){
@@ -2106,7 +2106,7 @@ module.exports=class Study extends Plugin{
  async loadNotes(){
   if(this.dead)return
   const seq=++this.seq,cache=this.app.metadataCache,v=this.app.vault,files=v.getMarkdownFiles()
-  const live=new Set(files.map(f=>f.path))
+  const live=new Set(files.map(f=>f.path)),failed=[]
   let lost=false
   for(const path of [...this.raw.keys()])if(!live.has(path))lost=this.forget(path)||lost
   if(lost)this.persist()
@@ -2115,7 +2115,7 @@ module.exports=class Study extends Plugin{
    await Promise.all(files.slice(i,i+12).map(async f=>{
     const path=f.path,stamp=this.stamp(f),cached=this.raw.get(path)
     const meta=cache?.getFileCache(f)
-    if(cached&&cached.stamp===stamp&&(!cached.list.pending||!meta?.sections))return
+    if(cached&&!cached.failed&&cached.stamp===stamp&&(!cached.list.pending||!meta?.sections))return
     try{
      const text=await v.cachedRead(f)
      if(!this.dead&&this.seq===seq&&path===f.path&&stamp===this.stamp(f)&&this.raw.get(path)===cached){
@@ -2124,12 +2124,25 @@ module.exports=class Study extends Plugin{
       list.pending=!!cache?.getFileCache&&!current?.sections
       this.raw.set(path,{stamp,list})
      }
-    }catch(e){if(v.getAbstractFileByPath?.(path))console.error("背诵索引读取失败",path,e)}
+    }catch{
+     // A read error is not a deletion. Suppress obsolete rows while keeping
+     // path, marks and memberships intact. Never supersede a newer cache event.
+     if(this.dead||this.seq!==seq||f.path!==path||stamp!==this.stamp(f)||this.raw.get(path)!==cached)return
+     const list=[]
+     list.pending=true
+     this.raw.set(path,{stamp,list,failed:true})
+     this.idx.delete(path)
+     if(!cached?.failed)failed.push(path)
+    }
    }))
   }
   if(this.dead||this.seq!==seq)return
   this.indexed=true
   this.reindex()
+  if(failed.length&&Notice){
+   const name=failed.length===1?failed[0]:localText(this)(failed.length+" 篇笔记",failed.length+" notes")
+   new Notice(localText(this)("暂时无法读取 "+name+"，已保留背诵进度。","Could not read "+name+". Review progress was kept."))
+  }
  }
  reindex(){
   this.idx.clear()
@@ -2173,7 +2186,7 @@ module.exports=class Study extends Plugin{
     const files=this.app.vault.getMarkdownFiles()
     const incomplete=files.some(file=>{
      const cached=this.raw.get(file.path)
-     if(!cached||cached.stamp!==this.stamp(file))return true
+     if(!cached||cached.failed||cached.stamp!==this.stamp(file))return true
      return cached.list.pending&&rematch(cached.list,{...this.s.options,...patch}).length>0
     })
     if(incomplete)throw Object.assign(Error("Index pending"),{code:"INDEX_PENDING"})

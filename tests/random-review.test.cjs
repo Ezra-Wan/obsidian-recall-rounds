@@ -252,3 +252,82 @@ test("the import skill mixed example contributes exactly one recall question",as
   assert.equal(questions.length,1)
   assert.match(example.split("\n")[questions[0].line],/什么是质数/)
 })
+
+test("failed reads retire stale checkmarks and retry without clearing progress",async()=>{
+  const {p,vault,qs,opened,run}=await fixture({"one.md":"### Retain","two.md":"### Other"})
+  const original=qs("one.md")[0]
+  p.s.marks[original.key]=1
+  const saved=structuredClone(p.s)
+  const one=vault.getAbstractFileByPath("one.md")
+  one.stat={mtime:15,size:20}
+  const read=vault.cachedRead
+  vault.cachedRead=async file=>{
+    if(file===one)throw Error("busy")
+    return read(file)
+  }
+  await p.loadNotes()
+  assert.ok(!p.valid(original))
+  assert.equal(p.idx.has("one.md"),false)
+  assert.equal(p.stats(p.items).n,1)
+  assert.deepEqual(p.s,saved)
+  await run()
+  assert.equal(opened[0][0],"two.md")
+  vault.cachedRead=read
+  await p.loadNotes()
+  const restored=qs("one.md")[0]
+  assert.equal(p.valid(restored),true)
+  assert.equal(p.mark(restored),1)
+  assert.equal(p.stats(p.items).n,2)
+  assert.deepEqual(p.s,saved)
+})
+
+test("standalone Obsidian and HTML comments hide examples even in notes without quiz blocks",async()=>{
+  const {qs}=await fixture({"demo.md":"%%\n### Hidden\n%%\n<!--\nQ: Hidden\n-->\n### Present"})
+  const rows=qs("demo.md")
+  assert.deepEqual(rows.map(q=>q.line),[6])
+})
+
+test("an old failed read cannot invalidate a newer scan that already succeeded",async()=>{
+  const {p,vault,qs}=await fixture({"slow.md":"### Initial"})
+  const file=vault.getAbstractFileByPath("slow.md")
+  file.stat={mtime:42,size:12}
+  let reject
+  vault.cachedRead=()=>new Promise((_,fail)=>{reject=fail})
+  const old=p.loadNotes()
+  vault.cachedRead=async()=>"### Current"
+  await p.loadNotes()
+  reject(Error("obsolete"))
+  await old
+  assert.equal(qs("slow.md")[0].rev,"### Current")
+})
+
+test("rewriting answer prose keeps checks, adding a question does not copy checks by line number",async()=>{
+  const notes={"study.md":"## 章节\n### 原题\n原来的答案"}
+  const {p,qs,vault}=await fixture(notes)
+  const file=vault.getAbstractFileByPath("study.md")
+  const [original]=qs(file.path)
+  p.s.marks[original.key]=2
+  const history=structuredClone(p.s.marks)
+  let version=0
+  async function update(value){
+    notes[file.path]=value
+    file.stat={mtime:++version,size:value.length}
+    await p.loadNotes()
+    assert.equal(notes[file.path],value)
+    assert.deepEqual(p.s.marks,history)
+    return qs(file.path)
+  }
+  const [shorter]=await update("## 章节\n### 原题\n改成方便记的短句")
+  assert.equal(p.mark(shorter),2)
+  assert.ok(!p.valid(original))
+  const [added,prior]=await update("## 章节\n### 新增题\n新答案\n### 原题\n改成方便记的短句")
+  assert.equal(p.mark(added),0)
+  assert.equal(p.mark(prior),2)
+  assert.equal(p.stats(p.items).d,1)
+  const [left,right]=await update("## 章节\n### 拆成第一问\n答案一\n### 拆成第二问\n答案二")
+  assert.equal(p.mark(left),0)
+  assert.equal(p.mark(right),0)
+  const [moved]=await update("## 另一章\n### 原题\n相同内容")
+  assert.equal(p.mark(moved),0)
+  assert.ok(!p.valid(prior))
+})

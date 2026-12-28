@@ -90,7 +90,7 @@ Requires **Obsidian desktop 1.7.2 or later**.
 
 Checks live in `.obsidian/plugins/xigai-mirror/data.json`. Checking a box leaves the Markdown untouched. The plugin indexes Markdown locally across the vault, even when you choose groups manually. It doesn’t send your notes to a server. It reads your Obsidian hotkey settings to display assigned keys.
 
-- **Editing a question** can change its identity. Progress is tied to the note, heading path, question text, and format. Rewording a question or moving it into another section may mean checking it again.
+- **Editing your notes**. Check the questions and answers after importing. You can rewrite the answer in place and keep your checks when the prompt, note, heading path and format stay the same. New questions start unchecked. If you rename, split, combine or move a question to a different section, add any missing checks yourself.
 - **Duplicates** in the same section get a warning instead of boxes. Click the warning to find the other copy. They still count toward the total. Direct edits that create a conflict clear the affected checks and individual skips. For conflicts introduced by a rule change, you can restore the previous rules before confirming.
 - **Deleting a group** keeps progress by default. You can also erase the checks for notes used only by that group. Notes shared with other groups keep their checks. The notes themselves and skip preferences are preserved.
 
