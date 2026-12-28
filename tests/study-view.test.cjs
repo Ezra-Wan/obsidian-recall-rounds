@@ -31,7 +31,7 @@ function fixture(stored,peer,lang="zh",PluginClass=mod.exports,writeText){
   Object.assign(p,{
     app:{workspace,loadLocalStorage:key=>key==="study-view:visible:v1"?stored:null,
       saveLocalStorage:(key,value)=>writes.push([key,value])},
-    document:doc,bar:doc.createElement(),guideLang:lang,guideBlocks:new Set(),idx:new Map(),
+    document:doc,bar:doc.createElement(),guideLang:lang,idx:new Map(),
     obs:{disconnect(){},observe(){}},s:{marks:{a:2},options:{},decks:[]},
     registerEvent(){},addCommand(cmd){commands.set(cmd.id,cmd)},
     addRibbonIcon(icon,label,onclick){const el=doc.createElement();el.icon=icon;el.onclick=onclick;this.launcher=el;return el}
@@ -164,6 +164,37 @@ test("Learn opens a hidden review panel once and never toggles a visible one off
     assert.deepEqual(changes,[true])
   }
 })
+test("minimal group menu handles touch, scroll, native context menus and detached rows",()=>{
+  let timer,opened=0,minimal=true,click
+  const source=readFileSync(require.resolve("../main.js"),"utf8")
+  const attach=compileFunction(source+"\nreturn studyRowMenu",["module","require","setTimeout","clearTimeout"])(
+    {},()=>({Plugin:class {}}),fn=>timer=fn,()=>timer=null)
+  const row={isConnected:true,closest:()=>minimal,addEventListener(name,fn){if(name==="click")click=fn}}
+  const down={pointerId:3,pointerType:"touch",button:0,isPrimary:true,clientX:20,clientY:40,
+    target:{closest:()=>false},preventDefault(){},stopPropagation(){}}
+  class Menu{addItem(){} showAtMouseEvent(){opened++}}
+  attach(row,Menu,[["Edit group","pencil",()=>{}]])
+  row.onpointerdown(down);row.onpointermove({...down,clientY:60})
+  assert.equal(timer,null)
+  row.onpointerdown(down);row.onpointerup()
+  assert.equal(timer,null)
+  row.onpointerdown({...down,target:{closest:()=>true}})
+  assert.equal(timer,null)
+  row.onpointerdown(down);row.oncontextmenu(down)
+  assert.equal(timer,null);assert.equal(opened,1)
+  row.onpointerdown(down);timer();row.onpointerup();row.oncontextmenu(down)
+  assert.equal(opened,2)
+  let prevented=false
+  click({detail:1,preventDefault(){prevented=true},stopImmediatePropagation(){}})
+  assert.equal(prevented,true)
+  row.onpointerdown(down);row.isConnected=false;timer()
+  assert.equal(opened,2)
+  row.isConnected=true;minimal=false;timer=null;row.onpointerdown(down)
+  assert.equal(timer,null)
+  row.oncontextmenu(down)
+  assert.equal(opened,3)
+})
+
 test("empty and populated groups stay on the same panel with identical editing, modes and keyboard actions",()=>{
   const {p}=fixture(true)
   const deck={id:2,name:"习概"},empty={id:3,name:"空组"}
@@ -244,7 +275,7 @@ function compactViews(){
     close(){this.closed=true}
   }
   const source=readFileSync(require.resolve("../main.js"),"utf8")
-  const views=compileFunction(source+"\nreturn {GroupDialog,renderDemoGuide}",["module","require"])({},()=>({
+  const views=compileFunction(source+"\nreturn {GroupDialog}",["module","require"])({},()=>({
     Plugin:class {},Modal,setIcon:(node,name)=>{node.icon=name}
   }))
   return {p,bindings,...views}
@@ -279,69 +310,21 @@ test("note memberships use icons and keep action names, number keys and manage s
   p.onunload()
 })
 
-test("guide checkmarks count a question once and undo without changing saved progress",()=>{
-  const {p,renderDemoGuide}=compactViews()
-  const root=p.document.createElement("div")
-  const all=node=>[node,...node.children.flatMap(all)]
-  const original=structuredClone(p.s)
-  for(const lang of ["zh","en"]){
-    p.guideLang=lang
-    renderDemoGuide(root,p,lang)
-    const demo=all(root).find(node=>node.className==="xr-demo-practice")
-    const [sample,track,output]=demo.children
-    assert.equal(output.textContent,"0 / 3")
-    for(const [i,round] of [[0,1],[1,2],[2,3],[2,2],[1,1],[0,0]]){
-      sample.children[i].click()
-      assert.equal(sample.children.filter(b=>b.attrs["aria-pressed"]==="true").length,round)
-      assert.equal(output.textContent,(round?1:0)+" / 3")
-      assert.equal(parseFloat(track.children[0].style.width),round?100/3:0)
-    }
-  }
-  assert.deepEqual(p.s,original)
-  p.onunload()
-})
-
-test("new Space notes have folded answers and a tutorial without altering the default index",()=>{
+test("the release keeps language and hotkeys without commands to create practice notes",async()=>{
   const source=readFileSync(require.resolve("../main.js"),"utf8")
-  const {spaceExample,matchesSpaceExample,headers}=compileFunction(
-    source+"\nreturn {spaceExample,matchesSpaceExample,headers}",["module","require"]
+  const {guideCommands,guideBindings,writingParts,setupLanguage}=compileFunction(
+    source+"\nreturn {guideCommands,guideBindings,writingParts,setupLanguage}",["module","require"]
   )({},()=>({Plugin:class {}}))
-  for(const lang of ["zh","en"]){
-    const {text}=spaceExample(lang),old=spaceExample(lang,true).text
-    assert.match(text,/^```recall-rounds-guide\n```/)
-    assert.equal(text.match(/^> \[!tip\]- /gm)?.length,5)
-    assert.ok(matchesSpaceExample(text.replaceAll("\n","\r\n"),lang))
-    assert.ok(matchesSpaceExample(old,lang))
-    assert.ok(!matchesSpaceExample(text+"\nExtra notes",lang))
-    const titles=note=>headers(note).filter(h=>h.level===3||h.level===0).map(h=>h.heading)
-    assert.equal(titles(text).length,3)
-    assert.deepEqual(titles(text),titles(old))
-  }
-})
-test("the Space command reuses an unmodified old example without replacing a user's note",async()=>{
-  const source=readFileSync(require.resolve("../main.js"),"utf8")
-  const {spaceExample}=compileFunction(source+"\nreturn {spaceExample}",["module","require"])({},()=>({Plugin:class {}}))
-  for(const lang of ["zh","en"]){
-    const p=new mod.exports()
-    p.guideLang=lang
-    const example=spaceExample(lang,true)
-    const files=new Map([[example.name+".md",{extension:"md",text:"Personal notes"}],
-      [example.name+" 2.md",{extension:"md",text:example.text}]])
-    const opened=[]
-    p.app={vault:{
-      getAbstractFileByPath:path=>files.get(path),
-      cachedRead:async file=>file.text,
-      create:async(path,text)=>{const file={extension:"md",text};files.set(path,file);return file}
-    },workspace:{getLeavesOfType:()=>[],getLeaf:()=>({openFile:file=>opened.push(file)})}}
-    await p.openSpaceDemo()
-    assert.equal(opened[0],files.get(example.name+" 2.md"))
-    assert.equal(files.size,2)
-    opened[0].text+="\nMy edits"
-    await p.openSpaceDemo()
-    assert.equal(files.size,3)
-    assert.equal(opened[1].text,spaceExample(lang).text)
-    assert.equal(files.get(example.name+".md").text,"Personal notes")
-    assert.match(opened[0].text,/My edits$/)
+  const ids=guideCommands.map(c=>c.id)
+  assert.deepEqual(ids,["quick-group","new-group","manage-groups","review-settings","random-review"])
+  const p={app:{loadLocalStorage:()=>"zh"},registerMarkdownCodeBlockProcessor(){assert.fail("unexpected tutorial")}}
+  setupLanguage(p)
+  assert.equal(p.guideLang,"zh")
+  assert.deepEqual(Object.keys((await guideBindings(p)).keys),ids)
+  for(const kind of ["question-review-guide","recall-rounds-guide"]){
+    const fence=String.fromCharCode(96).repeat(3)
+    const note={rev:["### A","answer","",fence+kind,fence,"other text"].join("\n"),entries:[]}
+    assert.equal(writingParts(note,{line:0,level:3}).answer.value,"answer")
   }
 })
 
