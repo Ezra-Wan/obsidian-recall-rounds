@@ -17,9 +17,9 @@ const hook = registerHooks({
 const Study = require("../main.js")
 hook.deregister()
 // Inspect pure selection helpers without changing the plugin's public entry point.
-const {noteTree,noteSelection,chooseNotes,titleGroups,renamedChapters,outlineKey,makeEditSnapshot,saveQuestionEdit,insertQuestion,readingChanges,applyDiskChanges}=new Function("module","require",
+const {noteTree,noteSelection,chooseNotes,titleGroups,renamedChapters,outlineKey,makeEditSnapshot,saveQuestionEdit,insertQuestion,readingChanges,applyDiskChanges,newQuestionSnapshot}=new Function("module","require",
  require("node:fs").readFileSync(require.resolve("../main.js"),"utf8")+
- "\nreturn {noteTree,noteSelection,chooseNotes,titleGroups,renamedChapters,outlineKey,makeEditSnapshot,saveQuestionEdit,insertQuestion,readingChanges,applyDiskChanges}")({},()=>({Plugin:class{}}))
+ "\nreturn {noteTree,noteSelection,chooseNotes,titleGroups,renamedChapters,outlineKey,makeEditSnapshot,saveQuestionEdit,insertQuestion,readingChanges,applyDiskChanges,newQuestionSnapshot}")({},()=>({Plugin:class{}}))
 
 async function fixture(notes, overrides={}) {
   const files = new Map(Object.keys(notes).map(path => [path, {path, extension:"md"}]))
@@ -678,7 +678,8 @@ test("inserting an unnumbered title preserves all other titles, answers, checks 
 test("new questions follow configured headings and custom prefixes without hidden IDs",async()=>{
  for(const [rule,expected] of [[{levels:[4],prefixes:[]},"#### 标题"],[{levels:[],prefixes:["背："]},"背： 标题"]]){
   const f=await writerFixture("",{matching:rule,autoGroup:1})
-  const snapshot={file:f.file,note:{path:f.path,rev:"",entries:[],qs:[]}}
+  const snapshot=newQuestionSnapshot(f.p,f.path)
+  assert.ok(snapshot,"an explicitly grouped blank note supports its first question")
   await insertQuestion(f.p,snapshot,"标题","答案")
   assert.equal(f.source(),expected+"\n\n答案")
   assert.equal(f.questions().length,1)
@@ -890,4 +891,31 @@ test("clearing a group also clears its pending restore entries",async()=>{
  assert.equal(Object.hasOwn(p.s.pendingTitleSync.marks,key),false)
  await p.resolveTitleSync("restore")
  assert.equal(Object.hasOwn(p.s.marks,key),false)
+})
+
+test("ordinary notes never get review actions or affect counts, including after leaving the last group",async()=>{
+ const f=await writerFixture("### 一\n正文\n\nQ：二\n答案",{autoGroup:0})
+ const {p,path,commands,questions}=f
+ f.workspace.getActiveFile=()=>f.file
+ const newCmd=commands.get("new-review-question")
+ const eligible=()=>newCmd.checkCallback(true)
+ assert.equal(eligible(),false)
+ assert.equal(newQuestionSnapshot(p,path),undefined)
+ assert.equal(p.stats(p.items).n,0)
+ assert.deepEqual(p.choices(p.idx.get(path),questions()[0]),[])
+ p.toggleFile(path,1)
+ p.toggleFile(path,2)
+ p.setMark(questions()[0],2)
+ const shot=newQuestionSnapshot(p,path)
+ assert.equal(eligible(),true)
+ p.toggleFile(path,1)
+ assert.equal(p.stats(p.items).n,2)
+ p.toggleFile(path,2)
+ assert.equal(eligible(),false)
+ assert.equal(p.stats(p.items).n,0)
+ assert.equal(p.valid(questions()[0]),false)
+ await assert.rejects(insertQuestion(p,shot,"额外问题","内容"),/STALE_NOTE/)
+ assert.equal(f.source(),"### 一\n正文\n\nQ：二\n答案")
+ p.toggleFile(path,1)
+ assert.equal(p.mark(questions()[0]),2)
 })
