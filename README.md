@@ -31,6 +31,7 @@ Search for `Learn` in the command palette or click the round R in the left ribbo
 | Task | Action |
 | --- | --- |
 | Create a group | Click the plus beside the mode switch. Select whole folders or individual notes across folders. |
+| Use fewer controls | Turn on **Learn → Appearance → Minimal mode**. The bar sits below the count. Hover over the switch row for **+**. Right-click or long-press the group name to edit the group. |
 | Rename a group | Double-click the name or right-click the row and choose **Rename**. Type in place. Press Enter or click away to save. Esc cancels. |
 | Change membership | Click the pencil or right-click and choose **Edit group**. You can edit empty groups. Add new notes, imports and copies explicitly. |
 | Check progress | Click the count to see the notes in the group. Hover over the bar to check the totals for each pass. |

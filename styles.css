@@ -1085,6 +1085,46 @@ body .sv-panel .sv-group-row .sv-count{padding-inline:0}
   .sv-panel .sv-sections:not(.sv-detail)>.sv-section,
   .sv-panel .sv-sections:not(.sv-detail)>.sv-section:not(:has(.sv-group-row:nth-child(n+3))){flex:1 1 0}
 }
+/* Minimal Learn keeps each number paired with its own short meter.
+   The two share a grid column so large counts can widen it together. */
+.sv-panel[data-minimal=true] .sv-group-list{--short:60px;--data:28px}
+.sv-panel[data-minimal=true] .sv-group-list .sv-group-row+.sv-group-row{padding-block-start:clamp(4px,3cqh,10px)}
+.sv-panel[data-minimal=true] .sv-group-row .sv-data{align-items:center}
+.sv-panel[data-minimal=true] .sv-group-row .sv-summary{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(var(--short),max-content);
+  grid-template-rows:1fr 3px;column-gap:6px;align-items:center
+}
+.sv-panel[data-minimal=true] .sv-group-row .sv-bank-line{display:contents}
+body .sv-panel[data-minimal=true] .sv-group-row .sv-bank-line :is(button.sv-bank-pick,input.sv-rename-input){
+  grid-area:1 / 1 / 3 / 2;width:100%;height:22px;font-weight:500
+}
+body .sv-panel[data-minimal=true] .sv-group-row .sv-bank-line button.sv-count{
+  grid-area:1 / 2;width:100%;height:22px;align-self:start;margin:0;color:var(--text-muted)
+}
+body .sv-panel[data-minimal=true] .sv-group-row .sv-bank-line .sv-count:is(:hover,:focus-visible){color:var(--text-normal)}
+.sv-panel[data-minimal=true] .sv-group-row .sv-summary .sv-meter{grid-area:2 / 2;height:3px}
+.sv-panel[data-minimal=true] .sv-group-row .sv-summary .sv-meter::after{inset:-3px 0 0}
+.sv-panel[data-minimal=true] .sv-group-row .sv-ops{grid-template-columns:var(--main);gap:0}
+body .sv-panel[data-minimal=true] .sv-group-row .sv-ops button.sv-manage{display:none}
+body .sv-panel[data-minimal=true] .sv-group-row .sv-ops button.sv-go{
+  grid-column:1;color:var(--accent);background:transparent;border-radius:5px
+}
+body .sv-panel[data-minimal=true] .sv-group-row .sv-ops button.sv-go:enabled:hover{
+  background:color-mix(in srgb,var(--accent) 13%,transparent)
+}
+body .sv-panel[data-minimal=true] .sv-group-row .sv-ops button.sv-go:disabled{
+  color:var(--text-faint);background:transparent;opacity:.65
+}
+.sv-panel[data-minimal=true] .sv-group-row .sv-go svg{--glyph:18px}
+.sv-panel[data-minimal=true] .sv-group-row .sv-primary svg{--glyph:16px}
+.sv-panel[data-minimal=true] .sv-group-row .sv-bank-pick{-webkit-touch-callout:none}
+@container study (max-width:260px){
+  .sv-panel[data-minimal=true] .sv-group-list{--short:52px}
+}
+/* Keep creation visible for touchscreens, empty lists and keyboard focus. */
+@media (hover:hover) and (pointer:fine){
+  .sv-panel[data-minimal=true] .sv-sections:not([data-touch]) .sv-section:has(.sv-group-row) .sv-kind:not(:hover,:has(:focus-visible,.sv-tail:focus)) .sv-tail{opacity:0}
+}
 /* End shared Learn group controls. */
 
 body .xr-ctrl button.xr-favorite{
