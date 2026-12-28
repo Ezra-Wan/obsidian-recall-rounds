@@ -840,8 +840,9 @@ function mountRoundsGuide(host,makeLesson){
     b.addEventListener('click',e=>{e.stopPropagation();fn()});
     return b;
   };
-  let lesson,step=-1,choice=-1;
+  let lesson,step=-1,choice=-1,held=false;
   function show(next,focus=true){
+    if(next!==3)held=false;
     if(next===-1||step===-1)lesson=makeLesson();
     if(next<=2)choice=-1;
     if(next===3&&lesson.quiz&&choice<0)choice=1;
@@ -919,18 +920,29 @@ function mountRoundsGuide(host,makeLesson){
     else target(249,44,34,38,alt[3],nextStep);
   }
   function choose(i){choice=i;show(3)}
+  const external=e=>e.defaultPrevented||e.isComposing||e.keyCode===229||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey;
+  root.addEventListener('compositionstart',()=>{held=false});
+  root.addEventListener('focusout',e=>{if(e.relatedTarget&&!root.contains(e.relatedTarget))held=false});
+  root.addEventListener('keyup',e=>{
+    if(!held||e.key!==' ')return;
+    held=false;
+    if(external(e)||doc.hidden||doc.hasFocus?.()===false)return;
+    e.preventDefault();e.stopPropagation();
+    if(step===3&&lesson.quiz)show(4);
+  });
   root.addEventListener('keydown',event=>{
-    if(step<0||event.isComposing||event.ctrlKey||event.metaKey||event.altKey)return;
+    if(step<0||external(event)||event.key==='Tab'){held=false;return}
     let apply;
     if(event.key==='Escape')apply=()=>show(-1);
     else if(step<4&&event.key==='ArrowLeft')apply=()=>show(step-1);
     else if(lesson.quiz&&(step===2||step===3)){
-      if(step===2&&event.key===' '&&event.target.classList.contains('rt-scene')){
-        event.preventDefault();event.stopPropagation();return;
+      if(event.key===' '&&(event.target.classList.contains('rt-scene')||event.target.classList.contains('rt-target'))){
+        event.preventDefault();event.stopPropagation();
+        if(!event.repeat)held=true;
+        return;
       }
       const i=lesson.keys.indexOf(event.key.toUpperCase());
       if(i>=0&&event.key.length===1)apply=()=>choose(i);
-      else if(step===3&&event.key===' '&&event.target.classList.contains('rt-target'))apply=()=>show(4);
     }
     if(!apply)return;
     event.preventDefault();
@@ -3104,7 +3116,8 @@ function studySurface(plugin,api,primary){
     ribbon.setAttribute('role','button');ribbon.tabIndex=0;
     ribbon.title=title();
     ribbon.onkeydown=e=>{
-      if((e.key==='Enter'||e.key===' ')&&!e.repeat){e.preventDefault();e.stopPropagation();activate()}
+      if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.isComposing||e.keyCode===229)return;
+      if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();if(!e.repeat)activate()}
     };
   }
   const appearance=pref('look')||{};
@@ -3467,7 +3480,7 @@ function studySurface(plugin,api,primary){
 
 // Keyboard navigation is scoped to the focused tab strip or single-choice field.
 function adjacentChoice(e,index,total,allowVertical=false){
-  if(!total||e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return;
+  if(!total||e.defaultPrevented||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||e.isComposing||e.keyCode===229)return;
   const horizontal=e.key==='ArrowLeft'||e.key==='ArrowRight';
   const vertical=allowVertical&&(e.key==='ArrowUp'||e.key==='ArrowDown');
   if(!horizontal&&!vertical&&e.key!=='Home'&&e.key!=='End')return;

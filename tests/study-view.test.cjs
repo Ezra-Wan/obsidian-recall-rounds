@@ -355,3 +355,16 @@ test("AI import uses just the needed rule and handles omitted files and disabled
   assert.deepEqual(p.s.marks,{a:2})
   p.onunload()
 })
+
+test("the shared ribbon passes through system shortcuts and input methods",()=>{
+  const {p,button,writes}=fixture(false)
+  for(const state of [{ctrlKey:true},{metaKey:true},{altKey:true},{shiftKey:true},{isComposing:true},{keyCode:229},{defaultPrevented:true}]){
+    for(const key of [" ","Enter"])button.onkeydown({key,...state,preventDefault(){assert.fail("reserved shortcut")}})
+  }
+  assert.deepEqual(writes,[])
+  button.onkeydown({key:" ",repeat:true,preventDefault(){},stopPropagation(){}})
+  assert.deepEqual(writes,[])
+  button.onkeydown({key:" ",preventDefault(){},stopPropagation(){}})
+  assert.deepEqual(writes,[["study-view:visible:v1",true]])
+  p.onunload()
+})
