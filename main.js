@@ -1,4 +1,5 @@
-const {Plugin,Component,Menu,Modal,Notice,ItemView,MarkdownRenderChild,getLanguage,Platform,setIcon,addIcon,removeIcon,PluginSettingTab,editorInfoField,editorLivePreviewField}=require("obsidian")
+const roundsCheck=typeof require==='function'&&require.main===module&&typeof process!=='undefined'&&process.argv?.[2]==='--check'
+const {Plugin,Component,Menu,Modal,Notice,ItemView,MarkdownRenderChild,getLanguage,Platform,setIcon,addIcon,removeIcon,PluginSettingTab,editorInfoField,editorLivePreviewField}=roundsCheck?{}:require("obsidian")
 const colors=["var(--xr-first)","var(--xr-second)","var(--xr-third)"]
 const defaults={autoGroup:0,syncByTitle:false,omitSections:"",omitFiles:"",first:"主组",second:"第二组"}
 const splitList=s=>String(s||"").split(/[,，\n]/).map(x=>x.trim()).filter(Boolean)
@@ -430,12 +431,14 @@ function findRemark(lines,line){
 }
 // A side edit is limited to the question the reader clicked. Stop before
 // the next question, a sibling heading, a quiz region or a Markdown divider.
-function writingParts(note,q){
- const lines=note.rev.split("\n")
+function writingParts(note,q,lines=note.rev.split("\n"),from=0){
  const remark=findRemark(lines,q.line)
  let start=remark?.end??q.line+1
- const next=note.entries.find(row=>row.line>q.line&&(row.base||row.level&&row.level<=(q.level||3)))
- let end=next?.line??lines.length
+ let end=lines.length
+ for(let i=from;i<note.entries.length;i++){
+  const row=note.entries[i]
+  if(row.line>q.line&&(row.base||row.level&&row.level<=(q.level||3))){end=row.line;break}
+ }
  while(start<end&&!lines[start].trim())start++
  const answerTitle=lines[start]||""
  if(/^ {0,3}>[ \t]?\[!tip\][-+]?[ \t]+(?:展开答案|Show answer)\s*$/i.test(answerTitle)){
@@ -458,6 +461,117 @@ function writingParts(note,q){
  while(end>start&&!lines[end-1].trim())end--
  return {lines,remark,answer:{start,end,value:lines.slice(start,end).join("\n")}}
 }
+// Run only when this file is the Node entry point. No vault, settings or network.
+function runImportCheck(fs,inspect,recall=false){
+  const help='node main.js --check <file.md|-> [--expect N] [--summary | --find TEXT | --line N]'+
+    (recall?' [--marker "###" | --marker "Q："]':'');
+  const fail=message=>{throw new Error(message)};
+  try{
+    const args=process.argv.slice(3),file=args.shift();
+    if(file==='--help'){process.stdout.write(help+'\n');return}
+    if(!file||file.startsWith('--'))fail(help);
+    let expected,find,line,summary=false;
+    const levels=[],prefixes=[];
+    const integer=(s,min=0)=>{
+      if(!/^\d+$/.test(s)||!Number.isSafeInteger(+s)||+s<min)fail(help);
+      return +s;
+    };
+    while(args.length){
+      const flag=args.shift();
+      if(flag==='--summary'&&!summary)summary=true;
+      else if(flag==='--expect'&&expected==null)expected=integer(args.shift());
+      else if(flag==='--line'&&!line)line=integer(args.shift(),1);
+      else if(flag==='--find'&&!find){
+        find=args.shift()?.trim().toLowerCase();
+        if(!find)fail(help);
+      }else if(recall&&flag==='--marker'){
+        const marker=args.shift()?.trim();
+        if(!marker||/[\r\n]/.test(marker))fail(help);
+        if(/^#{1,6}$/.test(marker))levels.push(marker.length);
+        else prefixes.push(marker);
+      }else fail(help);
+    }
+    if([summary,find,line].filter(Boolean).length>1)fail(help);
+    let bytes;
+    try{
+      if(file!=='-'&&!fs.statSync(file).isFile())fail(help);
+      bytes=fs.readFileSync(file==='-'?0:file);
+    }catch{fail('无法读取指定文件或标准输入')}
+    let text;
+    try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{fail('请提供 UTF-8 Markdown')}
+    if(text.includes('\0'))fail('请提供 UTF-8 Markdown');
+    const rules=levels.length||prefixes.length?{levels,prefixes}:undefined;
+    const {questions,...report}=inspect(text.replace(/\r\n?/g,'\n'),rules);
+    if(expected!=null){
+      report.expected=expected;
+      if(report.recognized!==expected)report.issues.push({reason:'预计 '+expected+' 道，识别到 '+report.recognized+' 道'});
+    }
+    if(!report.recognized&&expected!==0)report.issues.push({reason:'没有识别到题目'});
+    report.ok=!report.issues.length&&!report.warnings.length;
+    // Filtering narrows the rows only. Totals and diagnostics always describe the file.
+    if(summary)process.stdout.write(JSON.stringify(report)+'\n');
+    else{
+      const rows=questions.filter(q=>line?line>=q.line&&line<=q.endLine:
+        !find||[q.stem,q.sourceTitle,...Object.values(q.options||{}),q.answer,q.explanation]
+          .some(v=>v!=null&&String(v).toLowerCase().includes(find)));
+      report.returned=rows.length;
+      // One JSON object per line inside a valid JSON document for line-based search.
+      process.stdout.write(JSON.stringify(report).slice(0,-1)+',"questions":[\n'+
+        rows.map(q=>JSON.stringify(q)).join(',\n')+'\n]}\n');
+    }
+    process.exitCode=report.ok?0:1;
+  }catch(error){
+    process.stdout.write(JSON.stringify({ok:false,error:error.message})+'\n');
+    process.exitCode=2;
+  }
+}
+
+// Use the same question and answer boundaries as the inline editor. The local
+// check has no membership or progress state and never touches the source note.
+function checkRecall(text,matching){
+ const options={...defaults,matching}
+ const note=parsedEdit({s:{options,groups:{},folders:{},documents:{}}},{path:"check.md"},text)
+ return recallReport(note)
+}
+function misplacedChoice(value){
+ let fence="",first=-1,b=false
+ for(const [i,raw] of value.split("\n").entries()){
+  const s=raw.trim().normalize("NFKC")
+  if(fence){
+   if(s.length>=fence.length&&s.split("").every(ch=>ch===fence[0]))fence=""
+   continue
+  }
+  const code=/^(\x60{3,}|~{3,})/.exec(s)
+  if(code){fence=code[1];continue}
+  if(/^A(?:[.、):]|\s+)\s*\S/.test(s)){first=i;b=false}
+  if(first>=0&&/^B(?:[.、):]|\s+)\s*\S/.test(s))b=true
+  if(b&&/^(?:参考|正确)?答案\s*:\s*[A-Z]/i.test(s))return first
+ }
+ return -1
+}
+function recallReport(note){
+ const lines=note.rev.split("\n"),issues=[],warnings=[]
+ let cursor=0
+ const questions=note.qs.map((q,i)=>{
+  while(cursor<note.entries.length&&note.entries[cursor].line<=q.line)cursor++
+  const {answer}=writingParts(note,q,lines,cursor)
+  const line=q.line+1
+  const answerLine=answer.value.trim()?answer.start+(answer.quoted?2:1):null
+  const offset=misplacedChoice(answer.value)
+  if(offset>=0)warnings.push({line:answerLine+offset,field:"answer",reason:"背诵答案中疑似混入选择题"})
+  if(!answer.value.trim())issues.push({line,reason:"题目下没有识别到答案"})
+  if(q.conflict)issues.push({line,reason:"同一节有重名题，打卡暂停"})
+  return {index:i+1,line,endLine:Math.max(line,answer.end),type:"recall",sourceTitle:lines[q.line].trim(),
+   stem:q.title,answerLine,answer:answer.value}
+ })
+ return {plugin:"recall",recognized:questions.length,count:questions.length,issues,warnings,questions}
+}
+
+if(roundsCheck){
+ runImportCheck(require('node:fs'),checkRecall,true)
+ return
+}
+
 function renderQuestionEdit(note,q,values,lang){
  const {lines,remark,answer}=writingParts(note,q)
  if(values.answer!==undefined&&values.answer!==answer.value){
@@ -3846,6 +3960,7 @@ module.exports=class Study extends Plugin{
   const settings={label:t("识别设置","Settings"),run:()=>this.studyArea?.settings("recall")}
   const issue=(row,reason)=>issues.push({line:row.line+1,reason})
   const list=note.qs.filter(q=>!this.skipped(q))
+  const details=()=>({...recallReport(note),count:note.blocked?0:list.length,...(file?{grouped:!!note.def}:{})})
   const tags=[...rules.levels.map(n=>"H"+n),...rules.prefixes]
   let action
   if(!tags.length){
@@ -3875,10 +3990,10 @@ module.exports=class Study extends Plugin{
      if(current?.rev===revision(text)&&!current.blocked)this.showGroup("pick",null,current)
     }}
    }else if(file)action=settings
-   if(file&&!note.def&&note.qs.length)return {count:0,candidate:true,summary:[],issues:[],action}
+   if(file&&!note.def&&note.qs.length)return {count:0,candidate:true,summary:[],issues:[],action,details}
    if(!list.length)summary.push(t("识别 ","Matches ")+tags.join(" / "))
   }
-  return {count:note.blocked?0:list.length,issues,summary,action}
+  return {count:note.blocked?0:list.length,issues,summary,action,details}
  }
  recallCoverage(){
   const deck=this.s.decks.find(d=>d.id===this.chosenDeck)||this.s.decks[0]
@@ -4510,6 +4625,16 @@ function studySurface(plugin,api,primary){
       rows.push(text(`背诵题放在选择题区域外。每题另起一行，以 ${marker} 开头接题目（引号内是格式数据，不含引号）。空一行，下面写原答案，保留要点和层次。其他文字不用这个开头。`,
         `Place long answers outside quiz blocks. Start each question on its own line with the literal ${marker} (data, without quotes), then the question. Leave a blank line, then copy the original answer, preserving all points and subpoints. Reserve that marker for questions.`));
     }else if(recall)rows.push(text('当前没有启用背诵识别规则。背诵题暂列待确认，提醒我先设置题目识别。','No recall rules are active. Set long answers aside and ask me to enable a matching rule.'));
+    rows.push(text('先按原件逐页或逐节清点。Word 要看表格、颜色标注和附录。扫描页按栏读，不能看图就标明哪些字未经核实。跨页残题单列。',
+      'Inventory every page or section, including Word tables, highlighted material and appendices. Read scans by column. Flag unverified OCR and set incomplete items aside.'));
+    if(quiz)rows.push(text('把挤在一行或被制表符隔开的选项拆成每项一行。①②等小项留在题干。把原卷填入括号的答案或选项旁的正确标记移到答案行，保留空括号。逐题检查答题前不能看到答案。',
+      'Split choices that share a line or tab. Keep numbered statements in the stem. Move printed keys and check marks to the answer field, leaving blanks. Review the stem and options for exposed answers.'));
+    if(recall?.marker)rows.push(text('核对每题下面的答案和小标题归属。单独成组的重点材料另计，保留原有标题。',
+      'Check each answer and its subheadings against the question. Count highlighted study sets separately, keeping their titles.'));
+    rows.push(text('有权限时，在各受信任的插件目录运行 node main.js --check 新文件.md --expect N，N 用原件清点出的本类入库数，未知就省略 --expect N。逐题对照原件，处理 issues 和 warnings。大文件可先用 --summary，再用 --line 行号 或 --find 关键词 查题。无执行权限时请我从 Learn 的检查页「复制识别结果」，没拿到结果只报整理数。',
+      'If permitted, run node main.js --check file.md --expect N in each trusted plugin directory. Count eligible items of that type from the original, omitting --expect N if unknown. Compare each question and answer against the source and review issues and warnings. For large files use --summary, then --line N or --find TEXT. Without execution permission ask me for “Copy check results” in Learn. Report only conversion counts until checked.'));
+    if(recall?.marker)rows.push(text('检查背诵题时，用 --marker 传入上文的识别标记，按普通参数传递。',
+      'For Recall, pass the marker shown above as a literal --marker argument.'));
     rows.push(text('交付可直接保存的 .md 文件，整篇不套代码块。缺答案、答案冲突、图文不清和不支持的题留在题库外，单列原文、题号或页码和原因。另核对「原题总数 = 各类入库数之和 + 待确认数」。不确定就标明。',
       'Keep items with missing or conflicting answers, unclear material, or unsupported formats out of the bank. List the originals separately with source numbers or pages and reasons. Deliver a .md file without an outer code fence. Separately reconcile the source count with output counts by type plus unresolved items. Flag uncertain counts.'));
     if(file)rows.push(text(`告诉我把新文件放在库内 ${file}，如有重名先换名。`,`Suggest saving the new file as ${file} in the vault. Use a fresh name on conflict.`));
@@ -4671,6 +4796,22 @@ function studySurface(plugin,api,primary){
         if(file)runTool(state,where,()=>openSource(file,item.line),'sv-issue');
         else elem(root,'div','sv-issue',where);
       }
+    }
+    // The explicit check action may include this note's answers. The import
+    // prompt remains separate and never receives any question text or history.
+    if(checks.some(([,row])=>row?.details)){
+      const copy=runTool(state,t('复制识别结果','Copy check results'),async()=>{
+        const clipboard=root.ownerDocument?.defaultView?.navigator?.clipboard||
+          doc?.defaultView?.navigator?.clipboard||globalThis.navigator?.clipboard;
+        const reports=checks.map(([,row])=>row?.details?.()).filter(Boolean);
+        const ok=reports.every(r=>!r.issues.length&&!r.warnings.length);
+        const recognized=reports.reduce((n,row)=>n+row.recognized,0);
+        try{
+          await clipboard.writeText(JSON.stringify({recognized,ok:recognized>0&&ok,reports}));
+          if(!dead&&Notice)new Notice(t('已复制 '+recognized+' 道题和检查结果。','Copied '+recognized+' questions and check results.'));
+        }catch{issue(state,t('无法复制，请检查剪贴板权限。','Could not copy. Check clipboard permissions.'))}
+      },'sv-copy-check');
+      copy.title=t('含本篇的题目、答案、解析和出错行','Includes this note’s questions, answers, explanations and flagged lines');
     }
     return total;
   }

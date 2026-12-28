@@ -14,9 +14,11 @@ For a PDF or a scan, choose **Copy AI import prompt**. Send the text and the sou
 
 For an assistant with local file access, you can also say this.
 
-> Read SKILL.md in the plugin directory. Use my vault’s matching rules to turn the attachment into a new Markdown question bank. Keep the original intact. Report the destination, counts, and any missing or conflicting answers separately.
+> Use the plugin’s SKILL.md to turn my attachments into a new question bank. Keep the originals. Check each question and its answer with the plugin, compare them to the source, and report counts and unresolved items by file.
 
 If your assistant cannot read the plugin folder, attach [SKILL.md](SKILL.md). Prefer the copied prompt for custom matching rules. With both plugins enabled, one prompt covers both.
+
+Use **Copy check results** in the note check or import preview to share this note’s questions, answers and flagged lines. An assistant with permission to run Node.js can also read one file from the plugin directory with `node main.js --check "questions.md"`. Add `--summary` for counts and issues, `--line 21` for a source line or `--find "keyword"` to filter the results.
 
 ![Open Learn, draw a question, reveal the answer, then check the first box.](images/recall-steps-en.png)
 
