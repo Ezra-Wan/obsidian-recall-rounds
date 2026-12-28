@@ -17,9 +17,9 @@ const hook = registerHooks({
 const Study = require("../main.js")
 hook.deregister()
 // Inspect pure selection helpers without changing the plugin's public entry point.
-const {noteTree,noteSelection,chooseNotes,titleGroups,renamedChapters,outlineKey,makeEditSnapshot,saveQuestionEdit,insertQuestion}=new Function("module","require",
+const {noteTree,noteSelection,chooseNotes,titleGroups,renamedChapters,outlineKey,makeEditSnapshot,saveQuestionEdit,insertQuestion,readingChanges,applyDiskChanges}=new Function("module","require",
  require("node:fs").readFileSync(require.resolve("../main.js"),"utf8")+
- "\nreturn {noteTree,noteSelection,chooseNotes,titleGroups,renamedChapters,outlineKey,makeEditSnapshot,saveQuestionEdit,insertQuestion}")({},()=>({Plugin:class{}}))
+ "\nreturn {noteTree,noteSelection,chooseNotes,titleGroups,renamedChapters,outlineKey,makeEditSnapshot,saveQuestionEdit,insertQuestion,readingChanges,applyDiskChanges}")({},()=>({Plugin:class{}}))
 
 async function fixture(notes, overrides={}) {
   const files = new Map(Object.keys(notes).map(path => [path, {path, extension:"md"}]))
@@ -744,4 +744,70 @@ test("turning off a heading level hides only those questions and a rule restore 
  await p.savePreferences({},false,"keep")
  assert.equal(p.s.pendingRules,undefined)
  assert.deepEqual(p.s.marks,before)
+})
+
+test("a moved question is re-located from the previous, current and next titles, even after reindexing",async()=>{
+ const s="## 第一章\n### 前\n答案\n### 当下\n旧答案\n### 后\n下一题\n## 二\n### 当下\n旧答案"
+ const f=await writerFixture(s),shot=f.snapshot(1)
+ const latest="实践\n补写了另一段\n"+s.replace("前\n答案","前\n改过的答案")
+ f.notes[f.path]=latest
+ await f.p.loadNotes()
+ await saveQuestionEdit(f.p,shot,{answer:"变更的答案"})
+ assert.equal(f.source(),latest.replace("旧答案","变更的答案"))
+})
+test("disjoint answer paragraphs can coexist, overlapping edits, changed neighbors and ambiguous copies stop",async()=>{
+ const original="### 上题\n一\n### 当前\n第一段\n\n第二段\n\n第三段\n### 下题\n末尾"
+ const f=await writerFixture(original),shot=f.snapshot(1)
+ f.notes[f.path]=original.replace("第三段","另一处的改动")
+ await saveQuestionEdit(f.p,shot,{answer:"第一段\n\n第二版\n\n第三段"})
+ assert.equal(f.source(),original.replace("第二段","第二版").replace("第三段","另一处的改动"))
+ for(const latest of [original.replace("第二段","别人改过"),original.replace("### 上题","### 改名"),
+   original.replace("### 下题","### 另题"),original.replace("### 当前","### 别题"),original+"\n"+original]){
+  const g=await writerFixture(original),copy=g.snapshot(1)
+  g.notes[g.path]=latest
+  await assert.rejects(saveQuestionEdit(g.p,copy,{answer:"第一段\n\n第二版\n\n第三段"}),/STALE_NOTE/)
+  assert.equal(g.source(),latest)
+ }
+})
+test("a changed answer and a separately edited remark never replace each other",async()=>{
+ const f=await writerFixture("### 唯一题\n\n原文")
+ const shot=f.snapshot(0)
+ f.notes[f.path]="引言\n### 唯一题\n\n新原文"
+ await saveQuestionEdit(f.p,shot,{remark:"注释"})
+ assert.equal(f.snapshot(0).values.answer,"新原文")
+ assert.equal(f.snapshot(0).values.remark,"注释")
+ const g=await writerFixture("### 甲\n旧\n### 乙\n答案")
+ const before=g.snapshot(0)
+ g.p.s.options.matching={levels:[1,3],prefixes:[]}
+ await assert.rejects(saveQuestionEdit(g.p,before,{answer:"新"}),/STALE_NOTE/)
+ assert.equal(g.source(),"### 甲\n旧\n### 乙\n答案")
+})
+test("one source editor transaction receives only the two changed characters in two paragraphs",async()=>{
+ const s="### 题目\n初稿甲\n\n不变\n\n初稿乙\n\n### 另题\n原答案"
+ const f=await writerFixture(s),shot=f.snapshot(0),calls=[]
+ const text="开头改动\n"+s
+ f.leaf.view={file:f.file,getMode:()=>"source",editor:{getValue:()=>text,offsetToPos:n=>n,transaction:plan=>calls.push(plan)}}
+ await saveQuestionEdit(f.p,shot,{answer:"初稿丙\n\n不变\n\n初稿丁"})
+ assert.deepEqual(calls,[{changes:[{from:text.indexOf("甲"),to:text.indexOf("甲")+1,text:"丙"},{from:text.indexOf("乙"),to:text.indexOf("乙")+1,text:"丁"}]}])
+ assert.equal(f.source(),s)
+ f.workspace.getLeavesOfType=()=>[f.leaf,{view:{...f.leaf.view,editor:{getValue:()=>s}}}]
+ await assert.rejects(saveQuestionEdit(f.p,shot,{answer:"别的文字"}),/STALE_NOTE/)
+ assert.equal(calls.length,1)
+})
+test("localized edits reconstruct the intended document across emoji, blank lines and mixed line endings",()=>{
+ let seed=8128
+ const random=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%n}
+ const choices=["a","b","🌤","🌱","📝","新","段","章","—","\n","\n\n"," ","#"]
+ const sample=()=>Array.from({length:random(100)},()=>choices[random(choices.length)]).join("")
+ for(let i=0;i<1000;i++){
+  const a=sample(),b=sample(),edits=readingChanges(a,b)
+  const mixed=a.replace(/\n/g,()=>random(2)?"\r\n":"\n")
+  assert.equal(applyDiskChanges(mixed,edits).replace(/\r\n/g,"\n"),b)
+  let last=0
+  for(const e of edits){
+   assert.ok(e.from>=last&&e.to>=e.from&&e.to<=a.length)
+   assert.doesNotMatch(e.text,/^[\udc00-\udfff]|[\ud800-\udbff]$/)
+   last=e.to
+  }
+ }
 })
