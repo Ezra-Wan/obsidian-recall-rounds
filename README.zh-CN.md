@@ -4,9 +4,19 @@ Obsidian 背题插件。对照原笔记背简答题和论述题，分组打卡�
 
 [English](README.md) · [下载桌面版 3.3.0](https://github.com/Ezra-Wan/obsidian-recall-rounds/releases/download/3.3.0/obsidian-question-review-3.3.0.zip) · [更新记录](CHANGELOG.md)
 
+## 把自己的资料变成题库
+
+在开发版的 **设置 → Learn** 点 **复制 AI 题库导入提示词**，也可以按 `Ctrl + P` 搜 `AI`。把提示词和原文件一起发给你选的 AI，按它给出的位置保存返回的 `.md`，对一下题数和待确认项。插件只复制文字，文件由你决定是否发送。
+
+能读取本地文件的 AI 可以直接用这句话。
+
+> 请先读插件目录里的 SKILL.md，按我的知识库识别规则把附件整理成新的 Markdown 题库，保留原件。缺答案或有冲突的题另列，告诉我存在哪里、各有多少题。
+
+如果 AI 看不到插件目录，可以直接附上 [SKILL.md](SKILL.md)。自定义过识别规则时，优先使用从 Learn 复制的提示词。双装只需复制一次。
+
 ![从左侧打开 Learn，随机抽背，展开答案，点题旁第一格打卡](images/recall-steps-zh.png)
 
-图解和共用的 Learn 面板在本分支的开发版中。上面的 3.3.0 安装包保留旧版功能。体验新版请使用本分支的 `main.js`、`manifest.json` 和 `styles.css`。
+图解和共用的 Learn 面板在本分支的开发版中。上面的 3.3.0 安装包保留旧版功能。体验新版请使用本分支的 `main.js`、`manifest.json` 和 `styles.css`。同时复制 `SKILL.md` 到插件目录，方便本地 AI 读取。
 
 ## 先背两道题
 

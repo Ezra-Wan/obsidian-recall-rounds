@@ -243,3 +243,12 @@ test("marking a whole question as a quiz temporarily removes the controls only",
   assert.deepEqual(p.items,[])
   assert.deepEqual(p.s.marks,history)
 })
+
+test("the import skill mixed example contributes exactly one recall question",async()=>{
+  const source=require("node:fs").readFileSync(require.resolve("../SKILL.md"),"utf8").replaceAll("\r\n","\n")
+  const example=source.match(/\x60{4}markdown\n([\s\S]*?)\n\x60{4}/)[1]
+  const {qs}=await fixture({"题库/导入.md":example})
+  const questions=qs("题库/导入.md")
+  assert.equal(questions.length,1)
+  assert.match(example.split("\n")[questions[0].line],/什么是质数/)
+})

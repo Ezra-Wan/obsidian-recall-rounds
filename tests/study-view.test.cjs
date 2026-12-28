@@ -9,10 +9,11 @@ compileFunction(readFileSync(require.resolve("../main.js"),"utf8"),["module","re
   return {Plugin:class {}}
 })
 
-function fixture(stored,peer,lang="zh",PluginClass=mod.exports){
+function fixture(stored,peer,lang="zh",PluginClass=mod.exports,writeText){
   const p=new PluginClass(), workspace=new EventEmitter()
   const commands=new Map(),writes=[],changes=[],presence=[]
   workspace.trigger=workspace.emit
+  if(writeText)workspace.containerEl={ownerDocument:{defaultView:{navigator:{clipboard:{writeText}}}}}
   workspace.getLeavesOfType=()=>[]
   workspace.getActiveFile=()=>null
   workspace.on("study-view:query-v1",reply=>reply(peer))
@@ -331,4 +332,26 @@ test("the Space command reuses an unmodified old example without replacing a use
     assert.equal(files.get(example.name+".md").text,"Personal notes")
     assert.match(opened[0].text,/My edits$/)
   }
+})
+
+test("AI import uses just the needed rule and handles omitted files and disabled formats",async()=>{
+  const copies=[]
+  const {p,commands}=fixture(false,undefined,"en",mod.exports,text=>copies.push(text))
+  const copy=commands.get("copy-ai-import")
+  assert.ok(copy)
+  p.s.decks=[{id:1,name:"private-deck"}]
+  p.s.options={matching:{levels:[2],prefixes:["private-prefix"]},autoGroup:1,omitFiles:"private-file"}
+  await copy.callback()
+  assert.match(copies[0],/"## "/)
+  assert.doesNotMatch(copies[0],/private-|<!-- quiz|recall group/)
+  p.s.options={matching:{levels:[],prefixes:["复习："]},autoGroup:0,omitFiles:"导入"}
+  await copy.callback()
+  assert.match(copies[1],/复习：/)
+  assert.match(copies[1],/eligible new file/)
+  assert.match(copies[1],/recall group/)
+  p.s.options.matching.prefixes=[]
+  await copy.callback()
+  assert.match(copies[2],/No recall rules/)
+  assert.deepEqual(p.s.marks,{a:2})
+  p.onunload()
 })

@@ -4,9 +4,19 @@ Obsidian 背题 · Practice long answers in your Obsidian notes. Draw a question
 
 [简体中文 · 背大题](README.zh-CN.md) · [Download for desktop](https://github.com/Ezra-Wan/obsidian-recall-rounds/releases/download/3.3.0/obsidian-question-review-3.3.0.zip) · [Release notes](https://github.com/Ezra-Wan/obsidian-recall-rounds/releases/tag/3.3.0)
 
+## Import your own material
+
+In this development build, open **Settings → Learn → Copy AI question import prompt** or search for `AI` in the command palette. Send the copied prompt and the source file to your chosen AI. Save the returned `.md` in the suggested location and check the counts and unresolved questions. The plugins only copy text. You choose which files to share.
+
+For an assistant with local file access, you can also say this.
+
+> Read SKILL.md in the plugin directory. Use my vault’s matching rules to turn the attachment into a new Markdown question bank. Keep the original intact. Report the destination, counts, and any missing or conflicting answers separately.
+
+If your assistant cannot read the plugin folder, attach [SKILL.md](SKILL.md). Prefer the copied prompt for custom matching rules. With both plugins enabled, one prompt covers both.
+
 ![Open Learn, draw a question, reveal the answer, then check the first box.](images/recall-steps-en.png)
 
-The guide and shared Learn panel are in this development branch. The 3.3.0 download predates both. For the new features, install `main.js`, `manifest.json` and `styles.css` from this branch.
+The guide and shared Learn panel are in this development branch. The 3.3.0 download predates both. For the new features, install `main.js`, `manifest.json` and `styles.css` from this branch. Place `SKILL.md` in the same folder for local assistants.
 
 ## Start with one note
 
