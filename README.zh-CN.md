@@ -1,12 +1,19 @@
-# Recall Rounds · 背大题
+# Rondino
 
-在 Obsidian 的原笔记里背简答题和论述题。把几章笔记放进一个背诵组，逐题打勾，或随机抽背。难题可以标星，考前单独复习。
+在 Obsidian 笔记里刷选择题、复习错题、背大题。
 
-**3.4.0** · Obsidian 桌面版 1.7.2 及以上 · [English](README.md) · [安装与升级](#安装与升级) · [更新日志](CHANGELOG.md) · [刷选择题用 Quiz Rounds](https://github.com/Ezra-Wan/obsidian-quiz-rounds)
+[English](README.md) · [安装与升级](#安装与升级) · [更新日志](CHANGELOG.md)
+
+| 版本 | 功能 |
+| --- | --- |
+| [Recall Rounds 3.4.0 · 正式版](https://github.com/Ezra-Wan/obsidian-rondino/releases/tag/3.4.0) | 桌面端背诵简答题和论述题，支持逐题打卡、分组抽背和收藏。 |
+| [Rondino · 开发版](https://github.com/Ezra-Wan/obsidian-rondino/blob/develop/README.zh-CN.md) | 在背诵基础上加入单选、多选、错题复习和 15 套内置皮肤。只需安装一个插件。 |
+
+下文介绍 **Recall Rounds 3.4.0 正式版**，适用于 Obsidian 桌面版 1.7.2 及以上。要把 Quiz Rounds 的记录转入 Rondino，请先保留旧插件目录，按[开发版升级说明](https://github.com/Ezra-Wan/obsidian-rondino/blob/develop/README.zh-CN.md#安装与升级)操作。
 
 ## 安装与升级
 
-从 [Releases](https://github.com/Ezra-Wan/obsidian-recall-rounds/releases) 下载对应版本的安装包。解压后把 `xigai-mirror` 文件夹放进当前库的 `.obsidian/plugins/`，重新加载 Obsidian，在「设置 → 第三方插件」里启用 Recall Rounds。
+从 [Releases](https://github.com/Ezra-Wan/obsidian-rondino/releases/tag/3.4.0) 下载对应版本的安装包。解压后把 `xigai-mirror` 文件夹放进当前库的 `.obsidian/plugins/`，重新加载 Obsidian，在「设置 → 第三方插件」里启用 Recall Rounds。
 
 从「逐题背诵」或旧版升级时，先停用插件并备份原目录。只替换 `main.js`、`manifest.json`、`styles.css` 和 `SKILL.md`，**保留原有的 `data.json`**。原来的打卡、收藏和分组都在这里。
 
@@ -34,7 +41,7 @@
 
 点「＋」新建组，可跨文件夹勾选。双击组名直接改名，右键可编辑或删除组。一篇笔记可以加入多个组，同一道题只需打一次勾。
 
-在 Learn 的「个性化」里开启**极简模式**，进度条会缩到数字下方。鼠标移到拨片一行时显示「＋」，右键或长按组名仍可编辑。与 Quiz Rounds 同时启用时，两者共用 Learn 面板和外观设置，分组各自独立。
+在 Learn 的「个性化」里开启**极简模式**，进度条会缩到数字下方。鼠标移到拨片一行时显示「＋」，右键或长按组名仍可编辑。
 
 ## 修改笔记和恢复进度
 

@@ -1,12 +1,19 @@
-# Recall Rounds
+# Rondino
 
-Review short answers and essays inside your Obsidian notes. Group chapters, track up to three passes per question, and star difficult questions for a focused review.
+Practice quizzes and review written answers in your Obsidian notes.
 
-**3.4.0** · Obsidian desktop 1.7.2 or later · [简体中文](README.zh-CN.md) · [Install or update](#install-or-update) · [Changelog](CHANGELOG.md) · [Quiz Rounds for multiple choice](https://github.com/Ezra-Wan/obsidian-quiz-rounds)
+[简体中文](README.zh-CN.md) · [Install or update](#install-or-update) · [Changelog](CHANGELOG.md)
+
+| Version | Features |
+| --- | --- |
+| [Recall Rounds 3.4.0 · Stable](https://github.com/Ezra-Wan/obsidian-rondino/releases/tag/3.4.0) | Written review on desktop. Group notes, check off three passes and revisit starred questions. |
+| [Rondino · Development](https://github.com/Ezra-Wan/obsidian-rondino/blob/develop/README.md) | Adds multiple-choice quizzes, mistake review and 15 built-in skins. One plugin for both question types. |
+
+This page covers **Recall Rounds 3.4.0** for Obsidian desktop 1.7.2 or later. To bring your Quiz Rounds progress into Rondino, [follow the upgrade guide](https://github.com/Ezra-Wan/obsidian-rondino/blob/develop/README.md#install-or-update) before removing the old plugin.
 
 ## Install or update
 
-Download the matching ZIP from [Releases](https://github.com/Ezra-Wan/obsidian-recall-rounds/releases). Extract it and put the `xigai-mirror` folder in your vault’s `.obsidian/plugins/` directory. Reload Obsidian and enable Recall Rounds under **Settings → Community plugins**.
+Download the matching ZIP from [Releases](https://github.com/Ezra-Wan/obsidian-rondino/releases/tag/3.4.0). Extract it and put the `xigai-mirror` folder in your vault’s `.obsidian/plugins/` directory. Reload Obsidian and enable Recall Rounds under **Settings → Community plugins**.
 
 To update an existing installation, disable the plugin and back up its folder. Replace only `main.js`, `manifest.json`, `styles.css` and `SKILL.md`. **Keep `data.json`** for your groups, favorites and review history.
 
@@ -34,7 +41,7 @@ New vaults recognize level-three headings and lines starting with `Q:` or `Q：`
 
 Click **+** to group notes across folders. Double-click a group name to rename it. Right-click to edit or delete the group. A note can belong to multiple groups and shares its checks across them.
 
-Under **Learn → Appearance**, turn on **Minimal mode** to place a short progress bar below the count. Hover over the switch row to reveal **+**. Right-click or long-press a group name to edit it. With Quiz Rounds enabled, the two plugins share a panel and appearance settings. Each manages its own groups.
+Under **Learn → Appearance**, turn on **Minimal mode** to place a short progress bar below the count. Hover over the switch row to reveal **+**. Right-click or long-press a group name to edit it.
 
 ## Edits and recovery
 
