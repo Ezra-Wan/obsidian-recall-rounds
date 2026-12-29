@@ -1,21 +1,23 @@
-# Recall Rounds
+# Rondino
 
-Practice multiple choice and review written answers in the same Obsidian vault. Open quizzes in a dialog, check off review passes beside each question, and organize the two sets of notes independently in Learn.
+Practice multiple-choice questions, revisit mistakes and review written answers in Obsidian. Open quizzes in a dialog and mark review passes beside the original text. One panel keeps quiz groups and written review groups separate.
 
-**4.0.0-dev.1 · Development build** · Obsidian 1.7.2+ · [简体中文](README.zh-CN.md) · [Install or update](#install-or-update) · [Changelog](CHANGELOG.md)
+**4.0.0-dev.1 · Development build** · Obsidian 1.7.2+ · [简体中文](README.zh-CN.md)
 
-> This branch includes Quiz Rounds. The combined build has not been released. [Recall Rounds 3.4.0](https://github.com/Ezra-Wan/obsidian-recall-rounds/releases) supports written review only.
+[Install or update](#install-or-update) · [Add notes](#start-with-your-notes) · [Quizzes](#multiple-choice) · [Written review](#written-review) · [Skins](#skins) · [Changelog](CHANGELOG.md)
+
+> This page covers the `develop` branch. One plugin now combines Quiz Rounds and Recall Rounds. The [Recall Rounds 3.4.0 release](https://github.com/Ezra-Wan/obsidian-rondino/releases/tag/3.4.0) supports written review only.
 
 ## Install or update
 
-Install **Recall Rounds** once. Copy `main.js`, `manifest.json`, `styles.css` and `SKILL.md` from this branch into `.obsidian/plugins/xigai-mirror/` in your vault. If you built a ZIP, extract the `xigai-mirror` folder into `.obsidian/plugins/`. Reload Obsidian and enable Recall Rounds under **Settings → Community plugins**.
+Copy `main.js`, `manifest.json`, `styles.css` and `SKILL.md` from this branch into `.obsidian/plugins/xigai-mirror/` in your vault. If you built a ZIP, extract the `xigai-mirror` folder into `.obsidian/plugins/`. Reload Obsidian and enable **Rondino** under **Settings → Community plugins**.
 
-**Upgrading from either plugin**
+**Upgrading from Recall Rounds or Quiz Rounds**
 
 1. Let progress finish saving, disable the old plugins and back up their folders. **Keep the old `yiji-practice` directory.** Uninstalling it before the transfer can remove the records you want to keep.
 2. Replace only the four installation files in `xigai-mirror`. Keep `data.json` and all subfolders.
 3. Enable the combined version only. The first time the quiz feature loads, it copies the available groups, scope, index and progress files from `yiji-practice` in this vault into `xigai-mirror/quiz/`. It leaves the originals intact. Subsequent starts use the new directory.
-4. Check your groups, saved answers, mistakes and review marks in Learn. If the old Quiz plugin is still enabled, disable it and reload Recall Rounds. If a transfer fails, written review stays available. Check the source files and storage permissions before retrying.
+4. Check your groups, saved answers, mistakes and review marks in Rondino. If the old Quiz plugin is still running, disable it and reload the combined plugin. Written review stays available if the transfer fails.
 
 ## Start with your notes
 
@@ -24,8 +26,8 @@ Search for `Learn` in the command palette or click the round R in the left ribbo
 | Material | How to add it |
 | --- | --- |
 | Notes in this vault | Run **Check questions in current note**. Quizzes default to files in the top-level `题库/` folder and names ending in `.题库.md`. Add other files or folders from their context menu. For written review, press `Alt + G` to choose a group. |
-| Markdown outside this vault | Choose **Import questions** in Learn. Select a file or paste Markdown, check the questions and answers, then import and add the note to a group. |
-| PDFs, scans or photos | Copy the AI import prompt in Learn. Give the prompt and original material to an AI of your choice. Verify the question count and answers against the original before importing. |
+| Markdown outside this vault | Choose **Import questions** in the panel. Select a file or paste Markdown, check the questions and answers, then import and add the note to a group. |
+| PDFs, scans or photos | Copy the AI import prompt from the panel. Give the prompt and original material to an AI of your choice. Verify the question count and answers against the original before importing. |
 
 Click **+** to create a group. Double-click its name to rename it. Right-click or long-press to edit or delete a group. Minimal mode in **Appearance** uses a short progress bar on desktop and counts alone on tablets.
 
@@ -36,7 +38,7 @@ Click the play icon beside a group. The order menu switches between sequential, 
 - Click an option or use the keyboard. A second press deselects an item in a multiple-answer question. You can change the selection while holding Space. Release to submit, then press again to advance.
 - The keyboard icon offers `1234`, `QWER` and `ASDF`. The fifth key (`5`, `T` or `G`) picks option five when present and “I don’t know” otherwise. Use the pointer from option six onward.
 - Use the arrows to browse. Space returns to the current question with its draft intact.
-- Switch Learn to mistakes to see the remaining count and the fraction of the group in the book. Click the count for a breakdown. Repeated correct answers retire a mistake. Mixed practice can bring it back later.
+- Switch the quiz panel to mistakes to see the remaining count and the fraction of the group in the book. Click the count for a breakdown. Repeated correct answers retire a mistake. Mixed practice can bring it back later.
 
 Write choices on separate lines starting at `A.`, followed by an answer such as `答案：AC` and an optional `解析：` explanation. Questions and options can include math and local images. Use a standalone `---` between questions. Put literal divider lines in fenced code.
 
@@ -44,7 +46,7 @@ In mixed notes, surround the quiz section with `<!-- quiz -->` and `<!-- /quiz -
 
 ## Written review
 
-Start a question with a level-three heading, `Q:` or `Q：`, followed by its answer below. Adjust heading levels and prefixes in **Question matching**. Only notes assigned to review groups show checkboxes. Hiding Learn hides the controls and keeps your progress.
+Start a question with a level-three heading, `Q:` or `Q：`, followed by its answer below. Adjust heading levels and prefixes in **Question matching**. Only notes assigned to review groups show checkboxes. Closing the panel hides the controls and preserves your progress.
 
 | Action | How it works |
 | --- | --- |
@@ -60,12 +62,24 @@ Numbers are part of question titles. Editing answers preserves checks. Inserting
 
 ## Skins
 
-Use the palette in Learn or the quiz window, or open **Appearance → Skins**. Choose from 15 built-in skins or select **Default** at the top to restore the original appearance. Expanding a group lets you browse. Select a style to apply it.
+Click the **palette** in the panel or the quiz window, or open **Appearance → Skins** in settings. Expand **Built-in skins** to browse 15 styles. Select one to apply it, or choose **Default** at the top to restore the original appearance. Your quiz progress and review marks stay in place.
 
-**Import skins** accepts one JSON or ZIP file with one or more groups. Importing preserves your current selection. Recall copies the styles and referenced images into this vault, so you can move the original file afterwards. Removing the active group restores **Default**.
+Choose **Import skins** or drop one JSON or ZIP file into the picker. Each file can contain multiple groups. Importing or expanding a group leaves the current skin in place.
+
+- A numeric suffix distinguishes duplicate group names and duplicate style names within a group. Existing entries stay intact.
+- The plugin copies the styles and images into your vault. You can move or delete the original file after importing. Removing the active skin’s group restores **Default**.
+- To make your own skin, start with the [minimal JSON example](DEVELOPMENT.md#皮肤导入与复测). Use appearance settings and local PNG images.
 
 ## Storage and compatibility
 
-Back up notes and attachments along with `xigai-mirror/data.json` and the entire `xigai-mirror/quiz/` directory. Include `xigai-mirror/skins/` to preserve the selection and imported skins. Tablet controls support swipes and long presses. Testing the combined plugin on a physical iPad is still pending.
+Back up your notes and attachments along with the following items in `.obsidian/plugins/xigai-mirror/`. Editing answers, inserting questions and writing remarks update the original Markdown.
+
+| Data | File or folder |
+| --- | --- |
+| Review groups, checkmarks and favorites | `data.json` |
+| Quiz groups, saved positions and mistakes | `quiz/` |
+| Current skin, imported styles and images | `skins/` |
+
+Tablet controls support swipes and long presses. Testing the combined plugin on a physical iPad is still pending.
 
 [Development and local checks](DEVELOPMENT.md) · [AI import rules](SKILL.md) · [MIT license](LICENSE)

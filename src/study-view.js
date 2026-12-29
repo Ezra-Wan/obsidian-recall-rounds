@@ -124,7 +124,7 @@ function studyView(plugin,start,cfg){
   function resolve(request,list,store){
     const set=catalog(list,store?.sessions).join(request.ids,store?.stats||{},request.answers);
     if(set.missing)throw Error('部分题库已变更，请重新选择。');
-    if(set.conflicts.length)throw Error('题库存在新的答案冲突，请回到 Learn 选择来源。');
+    if(set.conflicts.length)throw Error('题库存在新的答案冲突，请回到学习面板选择来源。');
     let {questions,id,name}=set;
     if(request.name)name=request.name;
     if(request.focus){
