@@ -12,7 +12,7 @@ description: 在用户要求把已有试卷、讲义、截图、PDF、Word 或 M
 - 用户若从学习面板复制了提示词，按其中的题型和规则输出。仅拿到桌面插件文件夹无法判断用户库设置。没有目标库权限时，按用户给的规则或下方默认格式交付文件，注明采用的假设。不要索取整份配置。
 - 有权访问指定知识库时，先在该库的配置目录（通常为 `.obsidian`）核对 `community-plugins.json` 中是否启用 `xigai-mirror`。只在本机提取下面列出的必要字段。没有读取权限或配置异常时说清未核实之处。不要遍历其他库、上传配置、读答题历史或写索引。安装或启用插件需要使用者另行明确要求。
 - 选择题检查 `plugins/xigai-mirror/quiz/study-scope.json` 的 `rules`。笔记路径优先，其次最近的父文件夹。无覆盖规则时，根目录的 `题库/` 或文件名以 `.题库.md` 结尾的笔记有效。跳过隐藏路径、`归档` 和 `易记题库`。无需访问选择题进度文件。旧版 Quiz 的目录只供插件自动导入，切勿在该目录修改文件。
-- 背诵题从 `plugins/xigai-mirror/data.json` 在本地只读取 `options.matching.levels`、`options.matching.prefixes`、`options.omitFiles` 和 `options.omitSections`，输出可用格式。默认用三级标题，或用 `Q：` 开头。自定义时选一个已启用的标题级别或原样前缀。两项都为空时将大题另列，提醒使用者先启用识别。文件名包含排除词或章节标题被排除时换合适的位置。导入后请使用者在 Learn 的背诵组里勾选新笔记。
+- 背诵题从 `plugins/xigai-mirror/data.json` 在本地只读取 `options.matching.levels`、`options.matching.prefixes`、`options.omitFiles` 和 `options.omitSections`，输出可用格式。默认用三级标题，或用 `Q：` 开头。自定义时选一个已启用的标题级别或原样前缀。两项都为空时将大题另列，提醒使用者先启用识别。文件名包含排除词或章节标题被排除时换合适的位置。导入后请使用者在学习面板的背诵组里勾选新笔记。
 
 ## 先清点原件
 

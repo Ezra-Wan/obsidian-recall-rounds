@@ -1,7 +1,7 @@
 {
   "id": "xigai-mirror",
   "name": "Rondino",
-  "version": "4.0.0-dev.1",
+  "version": "4.0.0",
   "minAppVersion": "1.7.2",
   "isDesktopOnly": false,
   "description": "练单选和多选，复习错题，给大题打卡、分组抽背。",

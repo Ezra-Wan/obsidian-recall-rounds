@@ -1,6 +1,6 @@
 # Rondino 更新日志
 
-## 未发布 · 4.0.0-dev.1
+## 4.0.0 · Rondino
 
 ### 合并选择题与背诵
 
@@ -21,9 +21,15 @@
 
 ### 平板试用
 
-- Learn 使用 Obsidian 左侧栏。左右轻扫切换收藏，长按组名管理分组。普通模式用圆环表示首遍进度，极简模式只显示数字。
+- 学习面板使用 Obsidian 左侧栏。左右轻扫切换收藏，长按组名管理分组。普通模式用圆环表示首遍进度，极简模式只显示数字。
 - 三格打卡默认显示为 20 像素，每格可点击区域为 44 × 44 像素。保留用户设置的方格大小，处理触屏点错相邻方格的问题。
 - 抽背在正文定位，打开新笔记时进入阅读模式。点题旁的「…」可修改答案、插题或免背。
+
+### English
+
+Rondino 4.0.0 brings quizzes and written review into one plugin. Quiz order and mistake practice have separate controls and saved positions. Tablet users can switch modes with a swipe and manage groups with a long press. The same skin applies to the study panel and quiz window, with 15 built-in choices and JSON or ZIP imports.
+
+**Upgrading from Quiz Rounds** requires the old `yiji-practice/` folder. Disable the plugin and keep the folder in place until you verify the copied records. Recall Rounds users keep the existing `xigai-mirror` folder. [Installation and upgrade notes](README.md#install-or-update)
 
 ## 3.4.0
 

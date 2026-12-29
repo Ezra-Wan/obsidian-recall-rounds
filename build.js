@@ -66,7 +66,7 @@ function build(flags){
   emit(path.join(root,'main.js'),files.get('main.js'));
   for(const [name,content] of files)emit(path.join(output,name),content);
   if(flags.includes('--package')){
-    const archive=path.join(root,'dist',id+'-'+manifest.version+'.zip');
+    const archive=path.join(root,'dist','obsidian-rondino-'+manifest.version+'.zip');
     emit(archive,zip(Array.from(files,([name,content])=>[id+'/'+name,Buffer.from(content)])));
     console.log(check?'Verified':'Packed',archive);
   }

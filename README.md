@@ -1,85 +1,41 @@
 # Rondino
 
-Practice multiple-choice questions, revisit mistakes and review written answers in Obsidian. Open quizzes in a dialog and mark review passes beside the original text. One panel keeps quiz groups and written review groups separate.
+[**下载 4.0.0 · Download**](https://github.com/Ezra-Wan/obsidian-rondino/releases/download/4.0.0/obsidian-rondino-4.0.0.zip) · [简体中文](README.zh-CN.md) · [English](#english) · [更新日志 · Changelog](CHANGELOG.md) · Obsidian 1.7.2+
 
-**4.0.0-dev.1 · Development build** · Obsidian 1.7.2+ · [简体中文](README.zh-CN.md)
+在 Obsidian 里练选择题、复习错题，在原笔记旁给大题打卡。选择题组和背诵组共用一个面板，点左侧圆形 R 或在命令面板搜 `Learn` 即可打开。
 
-[Install or update](#install-or-update) · [Add notes](#start-with-your-notes) · [Quizzes](#multiple-choice) · [Written review](#written-review) · [Skins](#skins) · [Changelog](CHANGELOG.md)
+- **选择题**支持单选、多选、图片、公式和答案解析。顺序、随机和混合练习分别记录进度，错题可单独重练。
+- **背诵**支持三次打卡、分组抽背和收藏。题旁备注和答案修改会写回 Markdown 原文。
+- **题库**可直接使用库内笔记，也可导入 Markdown 并核对识别出的题目与答案。
+- **外观**内置 15 套皮肤，支持从 JSON 或 ZIP 导入自定义样式。
 
-> This page covers the `develop` branch. One plugin now combines Quiz Rounds and Recall Rounds. The [Recall Rounds 3.4.0 release](https://github.com/Ezra-Wan/obsidian-rondino/releases/tag/3.4.0) supports written review only.
+## 安装与升级
 
-## Install or update
+将 `obsidian-rondino-4.0.0.zip` 解压到当前库的 `.obsidian/plugins/`，保留文件夹名 `xigai-mirror`。重新加载 Obsidian，在第三方插件中启用 **Rondino**。
 
-Copy `main.js`, `manifest.json`, `styles.css` and `SKILL.md` from this branch into `.obsidian/plugins/xigai-mirror/` in your vault. If you built a ZIP, extract the `xigai-mirror` folder into `.obsidian/plugins/`. Reload Obsidian and enable **Rondino** under **Settings → Community plugins**.
+**升级前，先停用旧插件并备份其目录。** 从 Recall Rounds 升级时，只替换 `main.js`、`manifest.json`、`styles.css` 和 `SKILL.md`，保留 `data.json` 与所有子目录。
 
-**Upgrading from Recall Rounds or Quiz Rounds**
+从 Quiz Rounds 迁移时，保留 `yiji-practice/` 目录。Rondino 首次加载选择题时会复制同一库中的旧记录。已有 `xigai-mirror/quiz/` 时会继续使用其中的记录。核对分组、错题和进度后再处理旧目录。
 
-1. Let progress finish saving, disable the old plugins and back up their folders. **Keep the old `yiji-practice` directory.** Uninstalling it before the transfer can remove the records you want to keep.
-2. Replace only the four installation files in `xigai-mirror`. Keep `data.json` and all subfolders.
-3. Enable the combined version only. The first time the quiz feature loads, it copies the available groups, scope, index and progress files from `yiji-practice` in this vault into `xigai-mirror/quiz/`. It leaves the originals intact. Subsequent starts use the new directory.
-4. Check your groups, saved answers, mistakes and review marks in Rondino. If the old Quiz plugin is still running, disable it and reload the combined plugin. Written review stays available if the transfer fails.
+支持平板触控，iPad 真机体验仍待验证。
 
-## Start with your notes
+## English
 
-Search for `Learn` in the command palette or click the round R in the left ribbon. Use the pencil beside a group to select notes. The same note can belong to multiple groups of either type.
+Practice multiple-choice questions, revisit mistakes and track review passes beside written answers in your Obsidian notes. Both question types share one panel. Open it from the round R icon or search for `Learn` in the command palette.
 
-| Material | How to add it |
-| --- | --- |
-| Notes in this vault | Run **Check questions in current note**. Quizzes default to files in the top-level `题库/` folder and names ending in `.题库.md`. Add other files or folders from their context menu. For written review, press `Alt + G` to choose a group. |
-| Markdown outside this vault | Choose **Import questions** in the panel. Select a file or paste Markdown, check the questions and answers, then import and add the note to a group. |
-| PDFs, scans or photos | Copy the AI import prompt from the panel. Give the prompt and original material to an AI of your choice. Verify the question count and answers against the original before importing. |
+- **Quizzes** support single and multiple answers, images, formulas and explanations. Sequential, random and mixed practice each remember your place. You can review mistakes separately.
+- **Written review** includes three checkmarks per question, random review by group and favorites. Remarks and answer edits are saved to the original Markdown.
+- **Question banks** can use notes already in your vault. Import Markdown and check the detected questions and answers before saving.
+- **Appearance** includes 15 built-in skins. You can also import custom styles from JSON or ZIP files.
 
-Click **+** to create a group. Double-click its name to rename it. Right-click or long-press to edit or delete a group. Minimal mode in **Appearance** uses a short progress bar on desktop and counts alone on tablets.
+### Install or update
 
-## Multiple choice
+Extract `obsidian-rondino-4.0.0.zip` into your vault’s `.obsidian/plugins/` directory. Keep the folder name `xigai-mirror`. Reload Obsidian and enable **Rondino** under Community plugins.
 
-Click the play icon beside a group. The order menu switches between sequential, random and mixed practice. The adjacent mistake book limits the question pool independently. Each combination remembers its place. The group draws exact duplicates once and lets you resolve conflicting keys by source.
+**Disable and back up existing plugins before upgrading.** For Recall Rounds, replace only `main.js`, `manifest.json`, `styles.css` and `SKILL.md`. Keep `data.json` and all subfolders.
 
-- Click an option or use the keyboard. A second press deselects an item in a multiple-answer question. You can change the selection while holding Space. Release to submit, then press again to advance.
-- The keyboard icon offers `1234`, `QWER` and `ASDF`. The fifth key (`5`, `T` or `G`) picks option five when present and “I don’t know” otherwise. Use the pointer from option six onward.
-- Use the arrows to browse. Space returns to the current question with its draft intact.
-- Switch the quiz panel to mistakes to see the remaining count and the fraction of the group in the book. Click the count for a breakdown. Repeated correct answers retire a mistake. Mixed practice can bring it back later.
+For Quiz Rounds, keep `yiji-practice/` in the same vault. Rondino copies its records when quizzes first load. If `xigai-mirror/quiz/` already exists, Rondino keeps using that copy. Check your groups, mistakes and progress before removing the old folder.
 
-Write choices on separate lines starting at `A.`, followed by an answer such as `答案：AC` and an optional `解析：` explanation. Questions and options can include math and local images. Use a standalone `---` between questions. Put literal divider lines in fenced code.
+Touch controls are available on tablets. Testing on a physical iPad is still pending.
 
-In mixed notes, surround the quiz section with `<!-- quiz -->` and `<!-- /quiz -->`, each on its own line. Quiz detection then uses only paired sections, which written review skips. Without markers it scans the entire note.
-
-## Written review
-
-Start a question with a level-three heading, `Q:` or `Q：`, followed by its answer below. Adjust heading levels and prefixes in **Question matching**. Only notes assigned to review groups show checkboxes. Closing the panel hides the controls and preserves your progress.
-
-| Action | How it works |
-| --- | --- |
-| Record a pass | In Reading view or Live Preview, click one of the three boxes. Click the last checked box to undo one pass. |
-| Check progress | The count shows questions reviewed at least once. The desktop bar includes all three passes. The tablet ring shows first-pass progress. Click the count for a breakdown by note. |
-| Review at random | Shuffle opens a question in its original note. Unseen questions come first, then questions with fewer checks. |
-| Focus on favorites | Star a question and switch to favorites. Shuffle draws from the group’s starred questions, including ones with all three checks. |
-| Write a note or edit an answer | In Reading view, click the note icon or right-click an answer and choose **Edit answer**. On a tablet use **…**. Saving writes to the original Markdown. |
-
-Numbers are part of question titles. Editing answers preserves checks. Inserting a question leaves later titles intact. After a section rename, you can confirm whether to keep matching checks. Use a missing entry in its group to reconnect a moved file.
-
-**Sync reviews for matching titles** is off by default. Enabling it gives identical titles across this vault’s review groups the lowest existing count, even if answers differ. Restoring the previous counts before confirmation also undoes new checks on those questions.
-
-## Skins
-
-Click the **palette** in the panel or the quiz window, or open **Appearance → Skins** in settings. Expand **Built-in skins** to browse 15 styles. Select one to apply it, or choose **Default** at the top to restore the original appearance. Your quiz progress and review marks stay in place.
-
-Choose **Import skins** or drop one JSON or ZIP file into the picker. Each file can contain multiple groups. Importing or expanding a group leaves the current skin in place.
-
-- A numeric suffix distinguishes duplicate group names and duplicate style names within a group. Existing entries stay intact.
-- The plugin copies the styles and images into your vault. You can move or delete the original file after importing. Removing the active skin’s group restores **Default**.
-- To make your own skin, start with the [minimal JSON example](DEVELOPMENT.md#皮肤导入与复测). Use appearance settings and local PNG images.
-
-## Storage and compatibility
-
-Back up your notes and attachments along with the following items in `.obsidian/plugins/xigai-mirror/`. Editing answers, inserting questions and writing remarks update the original Markdown.
-
-| Data | File or folder |
-| --- | --- |
-| Review groups, checkmarks and favorites | `data.json` |
-| Quiz groups, saved positions and mistakes | `quiz/` |
-| Current skin, imported styles and images | `skins/` |
-
-Tablet controls support swipes and long presses. Testing the combined plugin on a physical iPad is still pending.
-
-[Development and local checks](DEVELOPMENT.md) · [AI import rules](SKILL.md) · [MIT license](LICENSE)
+[MIT License](LICENSE)

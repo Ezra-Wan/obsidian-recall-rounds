@@ -9,7 +9,7 @@
 | `npm run build` | 从 `src/` 生成安装目录 |
 | `npm test` | 构建并执行本仓库测试 |
 | `npm run check` | 只读比较源码与已生成文件。先构建一次 |
-| `npm run package` | 生成 ZIP，随后重新计算并逐字节核对 |
+| `npm run package` | 生成 `dist/obsidian-rondino-<版本>.zip` 并逐字节核对 |
 
 安装包只含插件目录下的 `main.js`、`manifest.json`、`styles.css` 和 `SKILL.md`。覆盖更新时，保留库内的设置和练习记录。改动源码后重新构建。构建脚本会检查循环依赖、找不到的模块和未接入的源码。
 
