@@ -12,6 +12,16 @@
 !/tests/
 !/tests/random-review.test.cjs
 !/tests/study-view.test.cjs
+!/tests/tablet.test.cjs
 !/tests/import-check.test.cjs
 !/LICENSE
 !/README.zh-CN.md
+# Source and reproducible offline tooling.
+!/src/
+!/src/*.js
+!/scripts/
+!/scripts/*.cjs
+!/build.js
+!/package.json
+!/DEVELOPMENT.md
+!/tests/*.test.cjs
