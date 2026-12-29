@@ -1,9 +1,9 @@
 {
   "id": "xigai-mirror",
-  "name": "Recall Rounds · 背大题",
-  "version": "3.4.0",
+  "name": "Recall Rounds · 背题",
+  "version": "4.0.0-dev.1",
   "minAppVersion": "1.7.2",
   "isDesktopOnly": false,
-  "description": "在笔记里背大题，逐题打卡，分组抽背。",
+  "description": "练单选和多选，复习错题，给大题打卡、分组抽背。",
   "author": "Ezra-Wan"
 }

@@ -4,7 +4,7 @@ const {labelOf}=require('./groups')
 const {setIcon}=require('obsidian')
 const {studyTools}=require('./study-area')
 
-// Shared Learn group controls. Each plugin can run alone.
+// Shared Learn group controls. Used by Quiz and Recall.
 function noteTree(notes){
  const root={path:"",folders:new Map(),children:[],all:[]}
  for(const note of notes){
@@ -107,7 +107,6 @@ function studyRowMenu(row,Menu,items){
 function studyGroupHead(ui,{labels,icons,caption,createTitle,create,filtered,change}){
  const head=ui.section(caption)
  head.replaceChildren()
- head.setAttribute("data-rounds-part","filters")
  const rail=ui.el(head,"sv-mode")
  rail.setAttribute("role","radiogroup")
  rail.setAttribute("aria-label",caption)
@@ -201,7 +200,6 @@ function studyGroupHead(ui,{labels,icons,caption,createTitle,create,filtered,cha
  const add=ui.button(head,"sv-action sv-tail",null,create,"plus")
  add.setAttribute("aria-label",createTitle);add.title=createTitle
  add.setAttribute("data-action","create")
- head[Symbol.for("rounds.groups.actions.v1")]={labels,create,select,filtered:()=>!!index,ready:()=>!add.disabled}
  return add
 }
 
@@ -308,8 +306,6 @@ function studyGroupRow(list,options){
  const {Menu,setIcon,group,review,done,total,edit,editTitle,editIcon,remove,details,go,goTitle,enabled,metric,t=zh=>zh}=options
  const row=studyTools(list,setIcon).el(list,"sv-group-row")
  row.setAttribute("data-group-id",group.id)
- row.setAttribute("data-rounds-part","group")
- row[Symbol.for("rounds.groups.actions.v1")]=options
  row.setAttribute("role","group")
  const ui=studyTools(row,setIcon)
  // Pointer users double-click. Native keyboard and assistive activation has no click count.
@@ -357,7 +353,6 @@ function studyGroupRow(list,options){
 // Changing a mark or answering a question must not scroll a long list back
 // to the first group. Only a newly created group needs to be brought into view.
 function studyListScroll(list,top,reveal){
- list.closest?.(".sv-panel")?.[Symbol.for("rounds.groups.refresh.v1")]?.()
  list.scrollTop=top||0
  if(reveal==null)return
  const row=Array.from(list.children).find(node=>node.getAttribute?.("data-group-id")===String(reveal))

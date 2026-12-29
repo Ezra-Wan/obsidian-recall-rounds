@@ -9,7 +9,6 @@ const {Menu,setIcon}=require('obsidian')
 const {matchingRules,revision,tidy}=require('./parser')
 const {ReadingMargin,addReadingActions,openWriteDialog}=require('./reading')
 const {recallControls}=require('./recall-presenter')
-const {renderSkin,unmountSkin}=require('./skin-renderer')
 
 module.exports={
  goToPeer(q,box,editor){
@@ -44,12 +43,11 @@ module.exports={
   })
   const {level:k,skipped:off,star:favorite}=state
   styleChecks(wrap,this.s.options.appearance)
-  if(renderSkin(wrap,this.roundsSkins?.current(),"recall",state,dispatch))return
   if(this.app?.isMobile)bindTouchActions(wrap)
   if(!off)colors.forEach((color,j)=>{
    const b=btn(wrap,k>j?"✓":"",k===j+1?t("撤销第 "+k+" 次","Undo review "+k):t("记为 "+(j+1)+" 次","Mark review "+(j+1)),()=>dispatch("mark"+(j+1)))
    b.setAttribute("data-action","mark"+(j+1))
-   b.style.setProperty("--xr-color","var(--rr-mark"+(j+1)+", "+color+")");b.setAttribute("aria-pressed",String(k>j))
+   b.style.setProperty("--xr-color",color);b.setAttribute("aria-pressed",String(k>j))
   })
   if(!off){
    const star=btn(wrap,setIcon?"":favorite?"★":"☆",favorite?t("取消收藏","Remove from favorites"):t("收藏此题","Add to favorites"),
@@ -91,12 +89,11 @@ module.exports={
   const sync=(p,cls,key,fn,before)=>{
    let node=p.querySelector(":scope > ."+cls)
    if(node?.xrKey===key)return
-   unmountSkin(node?.querySelector?.(".xr-ctrl"))
    node?.remove()
    if(key===null)return
    node=el(p,cls,null,cls==="xr-inline"||cls==="xr-section-count"?"span":"div");node.xrKey=key;if(before)p.insertBefore(node,before);fn(node)
   }
-  const signature=this.version+"|"+this.guideLang+"|"+this.skinRevision+"|"
+  const signature=this.version+"|"+this.guideLang+"|"
   this.renderDock()
   const {prefixes}=matchingRules(this.s.options)
   const prefixKey=JSON.stringify(prefixes)
@@ -111,7 +108,6 @@ module.exports={
      delete root.xrPrefixKey
      for(const h of root.querySelectorAll(".markdown-preview-view :is(h1,h2,h3,h4,h5,h6,.xr-qline)")){
       this.targets.delete(h);this.readingTargets.delete(h)
-      unmountSkin(h.querySelector(":scope > .xr-inline .xr-ctrl"))
       h.querySelector(":scope > .xr-inline")?.remove()
       h.classList.remove("xr-question","xr-dim")
       if(h.classList.contains("xr-qline"))h.replaceWith(...h.childNodes)
@@ -124,7 +120,6 @@ module.exports={
    if(!reading)continue
    if(root.xrPrefixKey!==prefixKey){
     for(const node of root.querySelectorAll(".markdown-preview-view .xr-qline")){
-     unmountSkin(node.querySelector(":scope > .xr-inline .xr-ctrl"))
      node.querySelector(":scope > .xr-inline")?.remove()
      this.targets.delete(node)
      node.replaceWith(...node.childNodes)

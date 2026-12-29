@@ -1,5 +1,4 @@
 'use strict';
-const {unmountSkin}=require('./skin-renderer')
 // Plugin lifecycle and composition. Keep state on the one Study instance.
 const {addEditor}=require('./editor-decorations')
 const {defaults,setupGroups}=require('./groups')
@@ -9,9 +8,16 @@ const {headers,legacyMatching,matchingRules,splitList}=require('./parser')
 const {Options}=require('./settings')
 const {joinStudyArea}=require('./study-area')
 
+const QuizPractice=require('./quiz-plugin')
+const {prepareQuizDirectory}=require('./quiz-store')
+
 class Study extends Plugin{
  async onload(){
   const stored=await this.loadData()||{}
+  if(this.dead)return
+  if(Array.isArray(stored)||typeof stored!=="object"||stored.stats&&stored.sessions){
+   throw Error("Recall 数据格式不正确。请勿用 Quiz 的 data.json 覆盖背诵进度。")
+  }
   this.s={documents:{},legacySections:{},sections:{},groups:{},folders:{},marks:{},skip:{},favorites:{},...stored,options:{...defaults,...stored.options}}
   // Expanding an old vault's rules without a preview could clear duplicate
   // progress. Retain its old scope until the user opts in via Reset or Edit.
@@ -29,13 +35,6 @@ class Study extends Plugin{
   this.registerGroups()
   this.registerChoices(w)
   this.obs=new MutationObserver(()=>this.schedule())
-  this.skinRevision=0
-  this.releaseSkin=this.roundsSkins?.api.subscribe(()=>{
-   if(this.dead)return
-   this.skinRevision++
-   this.schedule()
-   this.redraw?.()
-  })
   for(const ev of ["layout-change","file-open","active-leaf-change"])this.registerEvent(w.on(ev,()=>this.schedule()))
   this.registerEvent(w.on("editor-change",(editor,info)=>{
    if(info?.file?.path)this.delayEdit(info.file.path,editor)
@@ -78,6 +77,26 @@ class Study extends Plugin{
    this.loadNotes()
    if(this.s.pendingRules)this.showRuleBanner()
   })
+  await this.startQuiz()
+ }
+ async startQuiz(){
+  const old="yiji-practice",plugins=this.app.plugins
+  if(plugins?.enabledPlugins?.has?.(old)||plugins?.plugins?.[old]){
+   new Notice("请先停用旧版 Quiz Rounds，再重新加载 Recall Rounds，选择题进度会自动导入。",10000)
+   return
+  }
+  try{
+   const dir=await prepareQuizDirectory(this.app,this.manifest)
+   if(this.dead)return
+   this.quiz=new QuizPractice(this,dir)
+   await this.quiz.onload()
+  }catch(error){
+   this.quiz?.onunload();this.quiz=null
+   if(!this.dead){
+    console.error("Recall Rounds: failed to open quiz data",error)
+    new Notice("选择题记录读取失败。原文件已保留，请检查旧题库文件和存储权限后重新加载。背诵仍可使用。",12000)
+   }
+  }
  }
  // One native ItemView and one settings tab per vault. Each participant
  // renders its own DOM and persists only its own learning records.
@@ -166,6 +185,9 @@ class Study extends Plugin{
   this.redraw?.()
  }
  onunload(){
+  this.dead=true
+  this.quiz?.onunload();this.quiz=null
+  if(!this.obs)return
   this.dialog?.close()
   this.ruleBanner?.remove()
   this.syncBanner?.remove()
@@ -173,8 +195,6 @@ class Study extends Plugin{
   this.lookTab?.hide()
   for(const path of this.noteEdits?.keys()||[])this.stopEdit(path)
   this.cancelTarget?.()
-  this.dead=true
-  this.releaseSkin?.()
   this.app.workspace.trigger?.("study-view:recall-v1",false)
   this.clearStudyControls()
   this.studyArea?.dispose()
@@ -191,7 +211,7 @@ class Study extends Plugin{
   this.margins?.clear()
   for(const doc of this.reviewDocuments()){
    doc.querySelectorAll(".xr-inline,.xr-head,.xr-badge,.xr-section-count,.xr-totals")
-    .forEach(e=>{if(!e.closest(".cm-editor")){unmountSkin(e.querySelector?.(".xr-ctrl"));e.remove()}})
+    .forEach(e=>{if(!e.closest(".cm-editor")){e.remove()}})
    doc.querySelectorAll(".xr-qline").forEach(x=>x.replaceWith(...x.childNodes))
    doc.querySelectorAll(".xr-study").forEach(e=>e.classList.remove("xr-study"))
    doc.querySelectorAll(".xr-muted,.xr-dim,.xr-question")
