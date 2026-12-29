@@ -98,7 +98,7 @@ async function verifyPixels(bytes,{w,h}){
   const bmp=await createImageBitmap(new Blob([bytes],{type:'image/png'}));
   try{must(bmp.width===w&&bmp.height===h,'DECODE');}finally{bmp.close();}
 }
-function checkedGroups(manifest,paths,via){
+function checkedGroups(manifest,paths,via,nameLimit=90){
   must(object(manifest)&&manifest.version===1,'UNSUPPORTED_VERSION');
   const {version,groups,author,...extra}=manifest;
   must(!Object.keys(extra).length,'UNSUPPORTED_FIELD');
@@ -107,7 +107,8 @@ function checkedGroups(manifest,paths,via){
   for(const g of groups){
     must(Array.isArray(g?.styles)&&g.styles.length+(count)<=budget.styles,'OVER_BUDGET');count+=g.styles.length;
     for(const item of [g,...g.styles]){
-      if(item?.name!=null)must(typeof item.name==='string'&&item.name.length<=90&&!/[\u202a-\u202e\u2066-\u2069]/u.test(item.name),'NAME');
+      if(item?.name!=null)must(typeof item.name==='string'&&item.name.length<=nameLimit&&
+        item.name.normalize('NFC').length<=nameLimit&&!/[\u202a-\u202e\u2066-\u2069]/u.test(item.name),'NAME');
     }
   }
   const data=checkBatch({via,groups,assets:paths,...(author===undefined?{}:{author})});

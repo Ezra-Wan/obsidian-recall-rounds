@@ -47,6 +47,7 @@ function failure(t,err){
     EMPTY:t('没有可用的样式','Empty collection'),
     CHANGED:t('皮肤目录已更新，请重新加载插件','Skin list changed. Please reload the plugin.'),
     WRITE:t('写入副本失败','Could not save the copy'),
+    APPLY:t('皮肤已保存，界面刷新失败，请重新加载插件','Skins saved. Reload the plugin to refresh the appearance.'),
     CATALOG:t('无法读取皮肤列表，原有数据已保留','Could not open the skin library. Original data was preserved.'),
     RESTORED:t('已选皮肤不可用，已恢复默认','The selected skin is unavailable. Default appearance restored.'),
     UNSAVED:t('本次使用默认外观，选择未能保存','Default appearance is in use. Could not save the change.')

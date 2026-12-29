@@ -6713,7 +6713,7 @@ async function verifyPixels(bytes,{w,h}){
   const bmp=await createImageBitmap(new Blob([bytes],{type:'image/png'}));
   try{must(bmp.width===w&&bmp.height===h,'DECODE');}finally{bmp.close();}
 }
-function checkedGroups(manifest,paths,via){
+function checkedGroups(manifest,paths,via,nameLimit=90){
   must(object(manifest)&&manifest.version===1,'UNSUPPORTED_VERSION');
   const {version,groups,author,...extra}=manifest;
   must(!Object.keys(extra).length,'UNSUPPORTED_FIELD');
@@ -6722,7 +6722,8 @@ function checkedGroups(manifest,paths,via){
   for(const g of groups){
     must(Array.isArray(g?.styles)&&g.styles.length+(count)<=budget.styles,'OVER_BUDGET');count+=g.styles.length;
     for(const item of [g,...g.styles]){
-      if(item?.name!=null)must(typeof item.name==='string'&&item.name.length<=90&&!/[\u202a-\u202e\u2066-\u2069]/u.test(item.name),'NAME');
+      if(item?.name!=null)must(typeof item.name==='string'&&item.name.length<=nameLimit&&
+        item.name.normalize('NFC').length<=nameLimit&&!/[\u202a-\u202e\u2066-\u2069]/u.test(item.name),'NAME');
     }
   }
   const data=checkBatch({via,groups,assets:paths,...(author===undefined?{}:{author})});
@@ -6785,10 +6786,12 @@ module.exports={
 // Only the vault adapter sees a path. Group names and user filenames are never path components.
 const {presets}=require('./skin-presets');
 const {allocate}=require('./skin-names');
-const {requireThat:must,SkinError}=require('./skin-input');
+const {requireThat:must}=require('./skin-input');
 const {readBundle,checkedGroups,verifyPixels,pngInfo,asBytes,budget}=require('./skin-file');
 
 const initial=()=>({version:1,next:1,groups:[],selected:'default'});
+// Display names may include a generated suffix beyond the author's input limit.
+const displayNameLimit=120;
 const importId=(n,i)=>'g'+n+'-'+i;
 function swatch(style){
   const {surface,quiz,recall}=style.look.colors||{};
@@ -6798,7 +6801,7 @@ function catalog(text){
   const c=JSON.parse(text);
   must(c?.version===1&&Number.isSafeInteger(c.next)&&c.next>=1&&Array.isArray(c.groups)&&typeof c.selected==='string','CATALOG');
   let previous=0;
-  const label=v=>typeof v==='string'&&v.length>0&&v.length<=120;
+  const label=v=>typeof v==='string'&&v.length>0&&v.length<=displayNameLimit;
   for(const group of c.groups){
     must(Number.isSafeInteger(group?.id)&&group.id>previous&&group.id<c.next&&label(group.name),'CATALOG');
     previous=group.id;
@@ -6855,8 +6858,12 @@ function createSkinStore(vault,manifest,{decode=verifyPixels,onChange=()=>{},onW
       throw err;
     }
     current=next;active=look;saved=text;
-    if(!closed)onChange(active);
     await discard(previous);
+  }
+  // Render only after the transaction. A closing window must not roll back committed copies.
+  function refresh(){
+    if(closed)return;
+    try{onChange(active)}catch{onWarning('APPLY')}
   }
   function find(id){
     for(const group of current.groups){
@@ -6875,7 +6882,7 @@ function createSkinStore(vault,manifest,{decode=verifyPixels,onChange=()=>{},onW
     must(typeof raw==='string'&&raw.length<=budget.expanded*2,'MISSING_ASSET');
     const {styles,images}=JSON.parse(raw);
     must(images&&typeof images==='object'&&!Array.isArray(images)&&Object.keys(images).length<=budget.items,'DECODE');
-    const [valid]=checkedGroups({version:1,groups:[{styles}]},Object.keys(images),'file');
+    const [valid]=checkedGroups({version:1,groups:[{styles}]},Object.keys(images),'file',displayNameLimit);
     const item=valid.styles[i],copy={};
     must(item&&item.name===group.styles[i].name,'MISSING_ASSET');
     let pixels=0;
@@ -6899,13 +6906,13 @@ function createSkinStore(vault,manifest,{decode=verifyPixels,onChange=()=>{},onW
       }
       try{
         active=await resolve(current.selected);
-        if(!closed)onChange(active);
       }catch{
         active=null;
         const fallback={...current,selected:'default'};
         try{await publish(fallback,null);onWarning('RESTORED')}
         catch{current=fallback;onWarning('UNSAVED')}
       }
+      refresh();
     });
   }
   function choose(id){
@@ -6914,6 +6921,7 @@ function createSkinStore(vault,manifest,{decode=verifyPixels,onChange=()=>{},onW
       if(id==='default'&&saved===null&&!active)return;
       const chosen=await resolve(id);
       await publish({...current,selected:id},chosen);
+      refresh();
     });
   }
   function install(bytes){
@@ -6939,6 +6947,7 @@ function createSkinStore(vault,manifest,{decode=verifyPixels,onChange=()=>{},onW
         for(const path of created)await discard(path);
         throw e;
       }
+      refresh();
       return added;
     });
   }
@@ -6949,6 +6958,7 @@ function createSkinStore(vault,manifest,{decode=verifyPixels,onChange=()=>{},onW
       const reset=find(current.selected)?.group.id===id;
       await publish({...current,groups,selected:reset?'default':current.selected},reset?null:active);
       await discard(groupFile(id));
+      refresh();
     });
   }
   return {
@@ -7119,6 +7129,7 @@ function failure(t,err){
     EMPTY:t('没有可用的样式','Empty collection'),
     CHANGED:t('皮肤目录已更新，请重新加载插件','Skin list changed. Please reload the plugin.'),
     WRITE:t('写入副本失败','Could not save the copy'),
+    APPLY:t('皮肤已保存，界面刷新失败，请重新加载插件','Skins saved. Reload the plugin to refresh the appearance.'),
     CATALOG:t('无法读取皮肤列表，原有数据已保留','Could not open the skin library. Original data was preserved.'),
     RESTORED:t('已选皮肤不可用，已恢复默认','The selected skin is unavailable. Default appearance restored.'),
     UNSAVED:t('本次使用默认外观，选择未能保存','Default appearance is in use. Could not save the change.')

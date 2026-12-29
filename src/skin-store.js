@@ -2,10 +2,12 @@
 // Only the vault adapter sees a path. Group names and user filenames are never path components.
 const {presets}=require('./skin-presets');
 const {allocate}=require('./skin-names');
-const {requireThat:must,SkinError}=require('./skin-input');
+const {requireThat:must}=require('./skin-input');
 const {readBundle,checkedGroups,verifyPixels,pngInfo,asBytes,budget}=require('./skin-file');
 
 const initial=()=>({version:1,next:1,groups:[],selected:'default'});
+// Display names may include a generated suffix beyond the author's input limit.
+const displayNameLimit=120;
 const importId=(n,i)=>'g'+n+'-'+i;
 function swatch(style){
   const {surface,quiz,recall}=style.look.colors||{};
@@ -15,7 +17,7 @@ function catalog(text){
   const c=JSON.parse(text);
   must(c?.version===1&&Number.isSafeInteger(c.next)&&c.next>=1&&Array.isArray(c.groups)&&typeof c.selected==='string','CATALOG');
   let previous=0;
-  const label=v=>typeof v==='string'&&v.length>0&&v.length<=120;
+  const label=v=>typeof v==='string'&&v.length>0&&v.length<=displayNameLimit;
   for(const group of c.groups){
     must(Number.isSafeInteger(group?.id)&&group.id>previous&&group.id<c.next&&label(group.name),'CATALOG');
     previous=group.id;
@@ -72,8 +74,12 @@ function createSkinStore(vault,manifest,{decode=verifyPixels,onChange=()=>{},onW
       throw err;
     }
     current=next;active=look;saved=text;
-    if(!closed)onChange(active);
     await discard(previous);
+  }
+  // Render only after the transaction. A closing window must not roll back committed copies.
+  function refresh(){
+    if(closed)return;
+    try{onChange(active)}catch{onWarning('APPLY')}
   }
   function find(id){
     for(const group of current.groups){
@@ -92,7 +98,7 @@ function createSkinStore(vault,manifest,{decode=verifyPixels,onChange=()=>{},onW
     must(typeof raw==='string'&&raw.length<=budget.expanded*2,'MISSING_ASSET');
     const {styles,images}=JSON.parse(raw);
     must(images&&typeof images==='object'&&!Array.isArray(images)&&Object.keys(images).length<=budget.items,'DECODE');
-    const [valid]=checkedGroups({version:1,groups:[{styles}]},Object.keys(images),'file');
+    const [valid]=checkedGroups({version:1,groups:[{styles}]},Object.keys(images),'file',displayNameLimit);
     const item=valid.styles[i],copy={};
     must(item&&item.name===group.styles[i].name,'MISSING_ASSET');
     let pixels=0;
@@ -116,13 +122,13 @@ function createSkinStore(vault,manifest,{decode=verifyPixels,onChange=()=>{},onW
       }
       try{
         active=await resolve(current.selected);
-        if(!closed)onChange(active);
       }catch{
         active=null;
         const fallback={...current,selected:'default'};
         try{await publish(fallback,null);onWarning('RESTORED')}
         catch{current=fallback;onWarning('UNSAVED')}
       }
+      refresh();
     });
   }
   function choose(id){
@@ -131,6 +137,7 @@ function createSkinStore(vault,manifest,{decode=verifyPixels,onChange=()=>{},onW
       if(id==='default'&&saved===null&&!active)return;
       const chosen=await resolve(id);
       await publish({...current,selected:id},chosen);
+      refresh();
     });
   }
   function install(bytes){
@@ -156,6 +163,7 @@ function createSkinStore(vault,manifest,{decode=verifyPixels,onChange=()=>{},onW
         for(const path of created)await discard(path);
         throw e;
       }
+      refresh();
       return added;
     });
   }
@@ -166,6 +174,7 @@ function createSkinStore(vault,manifest,{decode=verifyPixels,onChange=()=>{},onW
       const reset=find(current.selected)?.group.id===id;
       await publish({...current,groups,selected:reset?'default':current.selected},reset?null:active);
       await discard(groupFile(id));
+      refresh();
     });
   }
   return {
