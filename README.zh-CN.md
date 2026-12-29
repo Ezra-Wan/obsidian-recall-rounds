@@ -47,7 +47,7 @@
 <details>
 <summary>从源码安装和检查题库</summary>
 
-直接复制仓库根目录中的四个安装文件即可，无需构建。使用 Node.js 24 运行 `node --test --test-isolation=none tests/*.test.cjs` 执行测试。
+仓库根目录保留四个安装文件。修改源码后，用 Node.js 24 运行 `npm test` 检查，`npm run package` 生成安装包。详见[开发说明和皮肤接口](DEVELOPMENT.md)。
 
 运行 `node main.js --check "题库.md" --summary` 可只读核对识别数量。给本地 AI 使用的导入规则见 [SKILL.md](SKILL.md)。
 

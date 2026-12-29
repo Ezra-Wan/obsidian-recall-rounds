@@ -313,19 +313,19 @@ body .workspace-leaf-content .sv-panel{
   container:study / size;box-sizing:border-box;display:flex;flex-direction:column;flex:1 1 auto;
   min-width:0;min-height:0;height:100%;overflow:hidden;padding:0;gap:0;
   font:var(--sv-size,14px)/1.4 var(--font-interface);font-variant-numeric:tabular-nums;
-  --sv-surface:var(--background-primary-alt,var(--background-primary));--sv-pad:14px;
-  --sv-divider:var(--divider-color,var(--background-modifier-border));
+  --sv-surface:var(--rr-group-bg,var(--background-primary-alt,var(--background-primary)));--sv-pad:14px;
+  --sv-divider:var(--rr-group-line,var(--divider-color,var(--background-modifier-border)));
   color:var(--text-normal);background:var(--sv-surface);
-  --sv-warm:#a45018;--sv-mint:#108568;--sv-purple:#6746df;--sv-on:#fff;
+  --sv-warm:var(--rr-warning,#a45018);--sv-mint:var(--rr-recall,#108568);--sv-purple:var(--rr-quiz,#6746df);--sv-on:#fff;
 }
 /* In a split editor the adjacent note already uses the primary surface. */
 body .mod-root .workspace-leaf-content .sv-panel{
-  --sv-surface:var(--background-secondary);background-color:var(--sv-surface)
+  --sv-surface:var(--rr-group-bg,var(--background-secondary));background-color:var(--sv-surface)
 }
 .mod-root .sv-native-tab{--tab-background-active:var(--background-secondary)}
 .mod-sidedock .sv-native-bar{--sidebar-tab-container-background:var(--background-primary-alt,var(--background-primary))}
 .theme-dark .workspace-leaf-content .sv-panel{
-  --sv-warm:#efb581;--sv-mint:#46d5a3;--sv-purple:#ad99fc;--sv-on:#272727;
+  --sv-warm:var(--rr-warning,#efb581);--sv-mint:var(--rr-recall,#46d5a3);--sv-purple:var(--rr-quiz,#ad99fc);--sv-on:#272727;
 }
 .sv-panel :is(h2,h3,strong,summary),.sv-prefs :is(h2,h3){font-family:var(--font-interface)}
 .sv-panel [hidden],.sv-prefs [hidden]{display:none!important}
@@ -1109,3 +1109,8 @@ body.is-mobile :is(.xr-write-buttons,.xr-margin-note) button{min-height:40px}
 @supports not (color:color-mix(in srgb,red 10%,transparent)){
   body .xr-ctrl button.xr-btn[aria-pressed=false]::before{border:1px solid var(--text-muted)}
 }
+/* Rounds v1. Keep the host tab, settings and recovery outside custom group markup. */
+.sv-panel .sv-sections.rr-custom-groups:not(.sv-detail) > .sv-section{display:none}
+.sv-panel .rr-groups{flex:1;min-width:0;max-height:100%;overflow:auto}
+.sv-panel .rr-skin-picker,.sv-pref-control .rr-skin-picker{max-width:100%;text-overflow:ellipsis}
+[data-rounds-view]{--rr-text:var(--text-normal);--rr-muted:var(--text-muted);--rr-line:var(--background-modifier-border);--rr-accent:var(--text-accent);--rr-bg:var(--background-primary);--rr-wrong:var(--text-error);--rr-correct:var(--text-success)}

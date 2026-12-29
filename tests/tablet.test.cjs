@@ -3,7 +3,7 @@ const {test}=require("node:test")
 const assert=require("node:assert/strict")
 const load=new Function("module","require",
  require("node:fs").readFileSync(require.resolve("../main.js"),"utf8")+
- "\nreturn {bindTouchActions,checkmarkLook}")
+ "\nreturn {bindTouchActions:load('./elements').bindTouchActions, checkmarkLook:load('./marks').checkmarkLook}")
 const api=mobile=>load({},()=>({Plugin:class{},Platform:{isMobile:mobile}}))
 
 test("touch defaults enlarge the visible mark without overriding a user's custom size",()=>{

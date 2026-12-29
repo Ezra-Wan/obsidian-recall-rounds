@@ -167,7 +167,7 @@ test("Learn opens a hidden review panel once and never toggles a visible one off
 test("minimal group menu handles touch, scroll, native context menus and detached rows",()=>{
   let timer,opened=0,minimal=true,click
   const source=readFileSync(require.resolve("../main.js"),"utf8")
-  const attach=compileFunction(source+"\nreturn studyRowMenu",["module","require","setTimeout","clearTimeout"])(
+  const attach=compileFunction(source+"\nreturn load('./group-controls').studyRowMenu",["module","require","setTimeout","clearTimeout"])(
     {},()=>({Plugin:class {}}),fn=>timer=fn,()=>timer=null)
   const row={isConnected:true,closest:()=>minimal,addEventListener(name,fn){if(name==="click")click=fn}}
   const down={pointerId:3,pointerType:"touch",button:0,isPrimary:true,clientX:20,clientY:40,
@@ -275,7 +275,7 @@ function compactViews(){
     close(){this.closed=true}
   }
   const source=readFileSync(require.resolve("../main.js"),"utf8")
-  const views=compileFunction(source+"\nreturn {GroupDialog}",["module","require"])({},()=>({
+  const views=compileFunction(source+"\nreturn load('./group-dialog')",["module","require"])({},()=>({
     Plugin:class {},Modal,setIcon:(node,name)=>{node.icon=name}
   }))
   return {p,bindings,...views}
@@ -313,7 +313,7 @@ test("note memberships use icons and keep action names, number keys and manage s
 test("the release keeps language and hotkeys without commands to create practice notes",async()=>{
   const source=readFileSync(require.resolve("../main.js"),"utf8")
   const {guideCommands,guideBindings,writingParts,setupLanguage}=compileFunction(
-    source+"\nreturn {guideCommands,guideBindings,writingParts,setupLanguage}",["module","require"]
+    source+"\nreturn {...load('./language'),...load('./remark')}",["module","require"]
   )({},()=>({Plugin:class {}}))
   const ids=guideCommands.map(c=>c.id)
   assert.deepEqual(ids,["quick-group","new-group","manage-groups","review-settings","random-review"])

@@ -3,7 +3,7 @@ const {test} = require("node:test")
 const assert = require("node:assert/strict")
 const {registerHooks} = require("node:module")
 
-// Supply a minimal host while loading the actual, unbundled release.
+// Supply a minimal host while loading the actual, bundled release.
 const stub = require("node:url").pathToFileURL(__filename + ".host.cjs").href
 const hook = registerHooks({
   resolve(id, context, next) {
@@ -15,11 +15,11 @@ const hook = registerHooks({
   }
 })
 const Study = require("../main.js")
+const {noteTree,noteSelection,chooseNotes}=require("../src/group-controls")
 hook.deregister()
-// Inspect pure selection helpers without changing the plugin's public entry point.
-const {noteTree,noteSelection,chooseNotes,titleGroups,renamedChapters,outlineKey,makeEditSnapshot,saveQuestionEdit,insertQuestion,readingChanges,applyDiskChanges,newQuestionSnapshot}=new Function("module","require",
- require("node:fs").readFileSync(require.resolve("../main.js"),"utf8")+
- "\nreturn {noteTree,noteSelection,chooseNotes,titleGroups,renamedChapters,outlineKey,makeEditSnapshot,saveQuestionEdit,insertQuestion,readingChanges,applyDiskChanges,newQuestionSnapshot}")({},()=>({Plugin:class{}}))
+const {titleGroups}=require("../src/title-sync")
+const {outlineKey,renamedChapters}=require("../src/outline")
+const {makeEditSnapshot,saveQuestionEdit,insertQuestion,readingChanges,applyDiskChanges,newQuestionSnapshot}=require("../src/edit")
 
 async function fixture(notes, overrides={}) {
   const files = new Map(Object.keys(notes).map(path => [path, {path, extension:"md"}]))

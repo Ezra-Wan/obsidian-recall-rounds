@@ -47,7 +47,7 @@ Under **Learn → Appearance**, turn on **Minimal mode** for a short progress ba
 <details>
 <summary>Install from source and check an import</summary>
 
-Copy the four installation files directly from the repository root. No build step is required. Run `node --test --test-isolation=none tests/*.test.cjs` with Node.js 24 to run the tests.
+The repository root includes the four installation files. After editing `src/`, use Node.js 24 to run `npm test` and `npm run package`. See the [build and skin API guide (Chinese)](DEVELOPMENT.md).
 
 Run `node main.js --check "questions.md" --summary` for a read-only count. [SKILL.md](SKILL.md) contains instructions for local AI tools.
 

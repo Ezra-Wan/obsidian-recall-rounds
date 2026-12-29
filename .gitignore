@@ -16,3 +16,12 @@
 !/tests/import-check.test.cjs
 !/LICENSE
 !/README.zh-CN.md
+# Source and reproducible offline tooling.
+!/src/
+!/src/*.js
+!/scripts/
+!/scripts/*.cjs
+!/build.js
+!/package.json
+!/DEVELOPMENT.md
+!/tests/*.test.cjs
