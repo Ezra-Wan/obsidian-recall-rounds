@@ -250,7 +250,7 @@ test("empty and populated groups stay on the same panel with identical editing, 
 
 test("renamed plugin keeps its installation and data identity",()=>{
   const manifest=require("../manifest.json")
-  assert.equal(manifest.name,"Recall Rounds · 背大题")
+  assert.equal(manifest.name,"Recall Rounds · 背题")
   assert.equal(manifest.id,"xigai-mirror")
   assert.equal(manifest.author,"Ezra-Wan")
   assert.match(manifest.description,/大题.*打卡.*抽背/)

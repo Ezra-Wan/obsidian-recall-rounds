@@ -1,56 +1,65 @@
 # Recall Rounds
 
-Review short answers and essays inside your Obsidian notes. Group chapters, track up to three passes per question, and star difficult questions for a focused review.
+Practice multiple choice and review written answers in the same Obsidian vault. Open quizzes in a dialog, check off review passes beside each question, and organize the two sets of notes independently in Learn.
 
-**3.4.0** · Obsidian desktop 1.7.2 or later · [简体中文](README.zh-CN.md) · [Install or update](#install-or-update) · [Changelog](CHANGELOG.md) · [Quiz Rounds for multiple choice](https://github.com/Ezra-Wan/obsidian-quiz-rounds)
+**4.0.0-dev.1 · Development build** · Obsidian 1.7.2+ · [简体中文](README.zh-CN.md) · [Install or update](#install-or-update) · [Changelog](CHANGELOG.md)
 
-**Tablet build (unreleased)**　This branch has been tested in Obsidian on an Android tablet emulator. WebKit checks cover layout and touch at iPad screen sizes. Testing in Obsidian on an iPad is still pending. The Releases link below points to the desktop build.
+> This branch includes Quiz Rounds. The combined build has not been released. [Recall Rounds 3.4.0](https://github.com/Ezra-Wan/obsidian-recall-rounds/releases) supports written review only.
 
 ## Install or update
 
-Download the matching ZIP from [Releases](https://github.com/Ezra-Wan/obsidian-recall-rounds/releases). Extract it and put the `xigai-mirror` folder in your vault’s `.obsidian/plugins/` directory. Reload Obsidian and enable Recall Rounds under **Settings → Community plugins**.
+Install **Recall Rounds** once. Copy `main.js`, `manifest.json`, `styles.css` and `SKILL.md` from this branch into `.obsidian/plugins/xigai-mirror/` in your vault. If you built a ZIP, extract the `xigai-mirror` folder into `.obsidian/plugins/`. Reload Obsidian and enable Recall Rounds under **Settings → Community plugins**.
 
-To update an existing installation, disable the plugin and back up its folder. Replace only `main.js`, `manifest.json`, `styles.css` and `SKILL.md`. **Keep `data.json`** for your groups, favorites and review history.
+**Upgrading from either plugin**
+
+1. Let progress finish saving, disable the old plugins and back up their folders. **Keep the old `yiji-practice` directory.** Uninstalling it before the transfer can remove the records you want to keep.
+2. Replace only the four installation files in `xigai-mirror`. Keep `data.json` and all subfolders.
+3. Enable the combined version only. The first time the quiz feature loads, it copies the available groups, scope, index and progress files from `yiji-practice` in this vault into `xigai-mirror/quiz/`. It leaves the originals intact. Subsequent starts use the new directory.
+4. Check your groups, saved answers, mistakes and review marks in Learn. If the old Quiz plugin is still enabled, disable it and reload Recall Rounds. If a transfer fails, written review stays available. Check the source files and storage permissions before retrying.
 
 ## Start with your notes
 
-Search for `Learn` in the command palette or click the round R in the left ribbon. **Checkmarks appear only in notes you add to a review group.** Hiding Learn hides the checkmarks and preserves your progress.
+Search for `Learn` in the command palette or click the round R in the left ribbon. Use the pencil beside a group to select notes. The same note can belong to multiple groups of either type.
 
 | Material | How to add it |
 | --- | --- |
-| Notes in this vault | Open a note and press `Alt + G` to choose a group. Use the pencil beside a group to select several notes. Run **Check questions in current note** to see what the plugin recognizes. |
+| Notes in this vault | Run **Check questions in current note**. Quizzes default to files in the top-level `题库/` folder and names ending in `.题库.md`. Add other files or folders from their context menu. For written review, press `Alt + G` to choose a group. |
 | Markdown outside this vault | Choose **Import questions** in Learn. Select a file or paste Markdown, check the questions and answers, then import and add the note to a group. |
-| PDFs, scans or photos | Copy the AI import prompt from Learn. Send the prompt and original material to an AI of your choice. Verify the question count and answers against the original before importing the Markdown. |
+| PDFs, scans or photos | Copy the AI import prompt in Learn. Give the prompt and original material to an AI of your choice. Verify the question count and answers against the original before importing. |
 
-New vaults recognize level-three headings and lines starting with `Q:` or `Q：` as questions. Write the answer below the question. **Question matching** lets you choose different heading levels or prefixes. Changes apply across this vault. You can keep or restore the rules in Learn. Recall skips content inside paired `quiz` markers.
+Click **+** to create a group. Double-click its name to rename it. Right-click or long-press to edit or delete a group. Minimal mode in **Appearance** uses a short progress bar on desktop and counts alone on tablets.
 
-## Review
+## Multiple choice
+
+Click the play icon beside a group. The order menu switches between sequential, random and mixed practice. The adjacent mistake book limits the question pool independently. Each combination remembers its place. The group draws exact duplicates once and lets you resolve conflicting keys by source.
+
+- Click an option or use the keyboard. A second press deselects an item in a multiple-answer question. You can change the selection while holding Space. Release to submit, then press again to advance.
+- The keyboard icon offers `1234`, `QWER` and `ASDF`. The fifth key (`5`, `T` or `G`) picks option five when present and “I don’t know” otherwise. Use the pointer from option six onward.
+- Use the arrows to browse. Space returns to the current question with its draft intact.
+- Switch Learn to mistakes to see the remaining count and the fraction of the group in the book. Click the count for a breakdown. Repeated correct answers retire a mistake. Mixed practice can bring it back later.
+
+Write choices on separate lines starting at `A.`, followed by an answer such as `答案：AC` and an optional `解析：` explanation. Questions and options can include math and local images. Use a standalone `---` between questions. Put literal divider lines in fenced code.
+
+In mixed notes, surround the quiz section with `<!-- quiz -->` and `<!-- /quiz -->`, each on its own line. Quiz detection then uses only paired sections, which written review skips. Without markers it scans the entire note.
+
+## Written review
+
+Start a question with a level-three heading, `Q:` or `Q：`, followed by its answer below. Adjust heading levels and prefixes in **Question matching**. Only notes assigned to review groups show checkboxes. Hiding Learn hides the controls and keeps your progress.
 
 | Action | How it works |
 | --- | --- |
-| Record a pass | In Reading view or Live Preview, click one of the three boxes beside a question. Click the last checked box to undo one pass. |
-| Check progress | The count shows how many questions you have reviewed at least once. On desktop, the bar shows all three passes. The tablet ring shows first-pass progress. Click the count for a breakdown by note. |
-| Review at random | Click the shuffle icon to open a question in the original note. Unseen questions come first. Questions with one check then appear more often than those with two. |
-| Focus on favorites | Star a question and move the switch to the star. Shuffle draws from the group’s favorites, including questions with all three checks. |
-| Write a note or edit an answer | In Reading view, click the note icon or right-click an answer and choose **Edit answer**. Saving writes to the Markdown file. |
+| Record a pass | In Reading view or Live Preview, click one of the three boxes. Click the last checked box to undo one pass. |
+| Check progress | The count shows questions reviewed at least once. The desktop bar includes all three passes. The tablet ring shows first-pass progress. Click the count for a breakdown by note. |
+| Review at random | Shuffle opens a question in its original note. Unseen questions come first, then questions with fewer checks. |
+| Focus on favorites | Star a question and switch to favorites. Shuffle draws from the group’s starred questions, including ones with all three checks. |
+| Write a note or edit an answer | In Reading view, click the note icon or right-click an answer and choose **Edit answer**. On a tablet use **…**. Saving writes to the original Markdown. |
 
-Click **+** to group notes across folders. Double-click a group name to rename it. Right-click to edit or delete the group. A note can belong to multiple groups and shares its checks across them.
+Numbers are part of question titles. Editing answers preserves checks. Inserting a question leaves later titles intact. After a section rename, you can confirm whether to keep matching checks. Use a missing entry in its group to reconnect a moved file.
 
-Under **Learn → Appearance**, turn on **Minimal mode** for a short progress bar on desktop or just the count on a tablet. Swipe the tablet switch to show favorites. In Reading view, tap **…** beside a question to edit the answer or insert a question. Right-click or long-press a group name to edit it. With Quiz Rounds enabled, the two plugins share a panel and appearance settings. Each manages its own groups.
+**Sync reviews for matching titles** is off by default. Enabling it gives identical titles across this vault’s review groups the lowest existing count, even if answers differ. Restoring the previous counts before confirmation also undoes new checks on those questions.
 
-## Edits and recovery
+## Storage and compatibility
 
-- Numbers are part of the question title. Editing an answer preserves its checks. Inserting a question leaves other titles intact. After a section rename, you can confirm whether to keep checks when the questions still match.
-- If a note moves, use the missing entry in its group to reconnect it. Deleting a group keeps progress by default. You can choose to erase checks for notes used only by that group.
-- **Sync reviews for matching titles** is off by default. Turning it on gives questions with identical titles across all review groups in this vault the **lowest existing count**, even if the answers differ. Until you confirm, you can restore the original counts. This also undoes any new checks on the affected questions.
+Back up notes and attachments along with `xigai-mirror/data.json` and the entire `xigai-mirror/quiz/` directory. This build uses the default interface. Custom skins are not available. Tablet controls support swipes and long presses. Testing the combined plugin on a physical iPad is still pending.
 
-<details>
-<summary>Install from source and check an import</summary>
-
-The repository root includes the four installation files. After editing `src/`, use Node.js 24 to run `npm test` and `npm run package`. See the [build and skin API guide (Chinese)](DEVELOPMENT.md).
-
-Run `node main.js --check "questions.md" --summary` for a read-only count. [SKILL.md](SKILL.md) contains instructions for local AI tools.
-
-</details>
-
-[MIT license](LICENSE)
+[Development and local checks](DEVELOPMENT.md) · [AI import rules](SKILL.md) · [MIT license](LICENSE)

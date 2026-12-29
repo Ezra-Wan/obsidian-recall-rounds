@@ -1,12 +1,6 @@
 'use strict';
-const {acquireSkins}=require('./skin-registry');
-const {attachGroupSkin}=require('./skin-groups');
-
-// The first provider in this workspace owns the native view and setting tab.
-// Peers contribute their own controls. Neither plugin imports the other,
-// reads its data, or needs to be installed first.
+// The two features contribute sections to one native view and one settings tab.
 function joinStudyArea(plugin,api,part){
-  const skins=plugin.roundsSkins=acquireSkins(plugin.app);
   const w=plugin.app.workspace;
   const editIcon=acquireGroupEditIcon(api);
   let host,owned,ended=false;
@@ -41,14 +35,12 @@ function joinStudyArea(plugin,api,part){
         w?.trigger?.('study-view:release-v2',owned);
       }else host?.remove(part);
       editIcon.release?.();
-      skins.release();
       host=owned=null;
     }
   };
 }
 
-// One registration per host icon library. Both plugins can provide Learn
-// independently, and another workspace can still be using the same artwork.
+// Different workspaces can share a host icon library.
 function acquireRoundsIcon(api){
   return acquireStudyIcon(api,'rounds-learn-mark','rounds.learn.mark.owners.v1','book-open-check',`<g class="sv-rounds-mark" transform="scale(4.166666667)">
   <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
@@ -155,6 +147,22 @@ function studySurface(plugin,api,primary){
   let dead=false,ready=false,view=null,tab,operation=Promise.resolve(),closeTimer;
   let alternative=null,watch,requested=false;
   const leaves=()=>w?.getLeavesOfType?.(type)||[];
+  // registerView can temporarily remove a saved pane from getLeavesOfType
+  // while Obsidian replaces its placeholder. Wait for that pane before
+  // deciding to open a new one, without delaying a clean installation.
+  const restoring=new Set(leaves());
+  let restored;
+  async function waitForSavedPanes(){
+    if(!restoring.size)return;
+    if([...restoring].some(leaf=>!leaves().includes(leaf))){
+      await new Promise(resolve=>{
+        const timeout=setTimeout(resolve,750); // A discarded placeholder may never open.
+        restored=()=>{clearTimeout(timeout);resolve()};
+      });
+      restored=null;
+    }
+    restoring.clear();
+  }
   const listen=(event,fn)=>{if(w?.on)plugin.registerEvent(w.on(event,fn))};
   function pref(name,value){
     const k='study-view:'+name+':v2';
@@ -212,7 +220,7 @@ function studySurface(plugin,api,primary){
   let sizing=null,settling=null,stopTracking=()=>{},freshHeight=!floating.height;
   function windowSize(where){
     const width=Number(where.width)||Number(floating?.width)||360;
-    const dual=parts.size>1||['yiji-practice','xigai-mirror'].every(id=>app.plugins?.enabledPlugins?.has?.(id));
+    const dual=parts.size>1||!!plugin.quiz;
     const height=Number(where.height)||Number(floating?.height)||(dual?240:170);
     return {width:Math.min(4096,Math.max(268,width)),height:Math.min(2560,Math.max(145,height))};
   }
@@ -318,6 +326,8 @@ function studySurface(plugin,api,primary){
   }
   async function show(where,force){
     if(dead||!ready||!ItemView||!plugin.registerView)return;
+    if(restoring.size)await waitForSavedPanes();
+    if(dead)return;
     const existing=leaves().slice();
     if(!primary.visible()){
       returnToNote();
@@ -326,7 +336,7 @@ function studySurface(plugin,api,primary){
       for(const leaf of existing)leaf.detach();
       return;
     }
-    let leaf=existing[0];
+    let leaf=existing.includes(view?.leaf)?view.leaf:existing[0];
     if(!leaf||where){
       const location=where||position;
       sizing=location;
@@ -412,8 +422,11 @@ function studySurface(plugin,api,primary){
       'Split choices that share a line or tab. Keep numbered statements in the stem. Move printed keys and check marks to the answer field, leaving blanks. Review the stem and options for exposed answers.'));
     if(recall?.marker)rows.push(text('核对每题下面的答案和小标题归属。单独成组的重点材料另计，保留原有标题。',
       'Check each answer and its subheadings against the question. Count highlighted study sets separately, keeping their titles.'));
-    rows.push(text('有权限时，在各受信任的插件目录运行 node main.js --check 新文件.md --expect N，N 用原件清点出的本类入库数，未知就省略 --expect N。逐题对照原件，处理 issues 和 warnings。大文件可先用 --summary，再用 --line 行号 或 --find 关键词 查题。无执行权限时请我从 Learn 的检查页「复制识别结果」，没拿到结果只报整理数。',
-      'If permitted, run node main.js --check file.md --expect N in each trusted plugin directory. Count eligible items of that type from the original, omitting --expect N if unknown. Compare each question and answer against the source and review issues and warnings. For large files use --summary, then --line N or --find TEXT. Without execution permission ask me for “Copy check results” in Learn. Report only conversion counts until checked.'));
+    const checks=[];
+    if(quiz)checks.push(text('选择题用 node main.js --check-quiz 新文件.md --expect N','For multiple choice, run node main.js --check-quiz file.md --expect N'));
+    if(recall?.marker)checks.push(text('背诵题用 node main.js --check 新文件.md --expect N','For long answers, run node main.js --check file.md --expect N'));
+    if(checks.length)rows.push(text('有权限时，在受信任的 Recall Rounds 目录里按题型检查。'+checks.join('。')+'。N 为原件中该类预计入库数，未知就省略 --expect N。逐题对照原件，处理 issues 和 warnings。大文件可先用 --summary，再用 --line 行号 或 --find 关键词 查题。无执行权限时请我从 Learn 的检查页「复制识别结果」，没拿到结果只报整理数。',
+      'If permitted, check each question type in the trusted Recall Rounds directory. '+checks.join('. ')+'. Count eligible items of that type from the original, omitting --expect N if unknown. Compare each question and answer against the source and review issues and warnings. For large files use --summary, then --line N or --find TEXT. Without execution permission ask me for “Copy check results” in Learn. Report only conversion counts until checked.'));
     if(recall?.marker)rows.push(text('检查背诵题时，用 --marker 传入上文的识别标记，按普通参数传递。',
       'For Recall, pass the marker shown above as a literal --marker argument.'));
     rows.push(text('交付可直接保存的 .md 文件，整篇不套代码块。缺答案、答案冲突、图文不清和不支持的题留在题库外，单列原文、题号或页码和原因。另核对「原题总数 = 各类入库数之和 + 待确认数」。不确定就标明。',
@@ -789,22 +802,6 @@ function studySurface(plugin,api,primary){
       elem(line,'span','sv-pref-name',label);
       return elem(line,'div','sv-pref-control');
     };
-    const skins=plugin.roundsSkins.api;
-    const skinTitle=t('皮肤','Skin');
-    const picker=elem(row(skinTitle),'select','dropdown rr-skin-picker');
-    picker.setAttribute('aria-label',skinTitle);
-    function refreshSkins(){
-      const entries=skins.list();
-      picker.parentElement.parentElement.hidden=entries.length<2;
-      picker.replaceChildren();
-      for(const item of entries){
-        const option=elem(picker,'option','',item.id==='default'?t('默认','Default'):item.name);
-        option.value=item.id;
-      }
-      picker.value=skins.active();
-    }
-    picker.onchange=()=>skins.select(picker.value);
-    refreshSkins();
     const minimalLabel=t('极简模式','Minimal mode');
     const minimalRow=elem(box,'label','sv-pref-line sv-pref-switch');
     elem(minimalRow,'span','sv-pref-name',minimalLabel);
@@ -840,13 +837,12 @@ function studySurface(plugin,api,primary){
       if(save)pref('look',minimal?{size,color,fontSize,minimal}:{size,color,fontSize});
     };
     const reset=button(head,'sv-text-button sv-pref-reset',t('恢复默认','Reset'),()=>{
-      skins.reset();minimal=false;color=null;size=19;fontSize=defaultFontSize;apply(true);
+      minimal=false;color=null;size=19;fontSize=defaultFontSize;apply(true);
     });
     reset.setAttribute('aria-label',name+' · '+reset.textContent);
     input.oninput=()=>{color=input.value;apply(false)};
     input.onchange=()=>{color=input.value;apply(true)};
     apply(false);
-    return skins.subscribe(refreshSkins);
   }
   if(ItemView&&plugin.registerView){
     class StudyView extends ItemView{
@@ -858,6 +854,7 @@ function studySurface(plugin,api,primary){
         if(dead)return;
         clearTimeout(closeTimer);
         view=this;
+        if(restoring.delete(this.leaf)&&!restoring.size)restored?.();
         const root=this.contentEl;
         root.classList.add('sv-panel');
         root.replaceChildren();
@@ -879,10 +876,6 @@ function studySurface(plugin,api,primary){
           if(primary.visible())primary.toggle();
         },'chevron-down');
         this.body=elem(root,'div','sv-sections');
-        this.groupSkin=attachGroupSkin(this,plugin.roundsSkins,panelName,{
-          import:()=>enterLibrary(),settings:()=>settings('look'),fold:()=>primary.toggle(),
-          move:()=>this.tools.querySelector?.('.sv-move')?.click()
-        });
         // A touchscreen laptop can also report a mouse. Follow the pointer
         // in use so a touch never depends on a hover-only add button.
         this.body.onpointerover=e=>{
@@ -965,7 +958,6 @@ function studySurface(plugin,api,primary){
         if(!this.body||dead||desk&&part!==desk)return;
         if(!label&&part&&this.route&&this.route.part!==part)return;
         this.route=label?{part,label,back}:null;
-        this.groupSkin?.update();
         this.backButton.hidden=!label;
         this.syncHeader();
         this.body.classList.toggle('sv-detail',!!label);
@@ -990,14 +982,12 @@ function studySurface(plugin,api,primary){
           node.hidden=!!this.route&&this.route.part!==p;
           x.release=p.mount(node,(label,back)=>this.navigate(p,label,back));
         }
-        this.groupSkin?.update();
       }
       onResize(){
         super.onResize?.();
         this.syncHeader();
       }
       async onClose(){
-        this.groupSkin?.dispose();this.groupSkin=null;
         if(view===this){desk=null;clearTimeout(refreshTimer)}
         this.releaseHeader();
         for(const {release} of this.childrenByPart.values())release?.();
@@ -1060,8 +1050,7 @@ function studySurface(plugin,api,primary){
           this.copyImport.setAttribute('aria-label',copyLabel);
           this.copyImport.title=text('和原文件一起发给 AI','Send to your AI with the source file');
           this.sharedLook.replaceChildren();
-          this.releaseSkins?.();
-          this.releaseSkins=lookSettings(this.sharedLook,text);
+          lookSettings(this.sharedLook,text);
         }
         // Only redraw live preferences. A participant with a pending form keeps its draft.
         for(const [p,x] of this.mounted)if(parts.get(p.id)!==p||(changed&&p.livePreferences)){
@@ -1099,7 +1088,6 @@ function studySurface(plugin,api,primary){
         this.containerEl.scrollTop=0;
       }
       hide(){
-        this.releaseSkins?.();this.releaseSkins=null;
         for(const {release} of this.mounted.values())release?.();
         this.mounted.clear();this.pages.clear();this.layout=null;
       }
@@ -1166,7 +1154,7 @@ function studySurface(plugin,api,primary){
     },
     remove(p){if(parts.get(p.id)===p){parts.delete(p.id);refresh()}},
     destroy(){
-      dead=true;stopTracking();clearTimeout(closeTimer);watch?.disconnect();
+      dead=true;restored?.();restoring.clear();stopTracking();clearTimeout(closeTimer);watch?.disconnect();
       desk=null;clearTimeout(refreshTimer);
       plugin.removeCommand?.('import-questions');
       plugin.removeCommand?.('check-note');

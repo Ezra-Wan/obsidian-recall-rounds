@@ -1,5 +1,4 @@
 'use strict';
-const {unmountSkin}=require('./skin-renderer')
 const {editorInfoField,editorLivePreviewField}=require('obsidian')
 const {marker,revision,tidy}=require('./parser')
 
@@ -49,13 +48,12 @@ function addEditor(plugin){
  const {StateEffect}=require("@codemirror/state")
  const update=StateEffect.define()
  class Boxes extends WidgetType{
-  constructor(q){super();this.q=q;this.k=plugin.mark(q);this.star=plugin.isFavorite(q);this.off=plugin.skipped(q);this.mode=plugin.overall(q);this.look=plugin.s.options.appearance;this.lang=plugin.guideLang;this.skin=plugin.skinRevision}
-  eq(b){return this.skin===b.skin&&this.star===b.star&&this.lang===b.lang&&this.look===b.look&&this.mode===b.mode&&this.q.rev===b.q.rev&&this.q.key===b.q.key&&this.k===b.k&&this.off===b.off}
+  constructor(q){super();this.q=q;this.k=plugin.mark(q);this.star=plugin.isFavorite(q);this.off=plugin.skipped(q);this.mode=plugin.overall(q);this.look=plugin.s.options.appearance;this.lang=plugin.guideLang}
+  eq(b){return this.star===b.star&&this.lang===b.lang&&this.look===b.look&&this.mode===b.mode&&this.q.rev===b.q.rev&&this.q.key===b.q.key&&this.k===b.k&&this.off===b.off}
   toDOM(view){
    const box=view.dom.ownerDocument.createElement("span");box.className="xr-inline"
    plugin.controls(box,this.q,view);return box
   }
-  destroy(node){unmountSkin(node?.querySelector?.('.xr-ctrl'))}
   ignoreEvent(){return true}
  }
  const editors=new Set()

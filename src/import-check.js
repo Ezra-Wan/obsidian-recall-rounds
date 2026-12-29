@@ -2,7 +2,7 @@
 
 // Run only when this file is the Node entry point. No vault, settings or network.
 function runImportCheck(fs,inspect,recall=false){
-  const help='node main.js --check <file.md|-> [--expect N] [--summary | --find TEXT | --line N]'+
+  const help='node main.js '+(recall?'--check':'--check-quiz')+' <file.md|-> [--expect N] [--summary | --find TEXT | --line N]'+
     (recall?' [--marker "###" | --marker "Q："]':'');
   const fail=message=>{throw new Error(message)};
   try{
