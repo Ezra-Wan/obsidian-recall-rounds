@@ -245,7 +245,7 @@ function iconLibrary(){
     },
     removeIcon(id){marks.delete(id);removed.push(id)},
     setIcon(el,id){
-      if(!marks.has(id)&&!['list-checks','book-open'].includes(id))return;
+      if(!marks.has(id)&&!['list-checks','book-open','x'].includes(id))return;
       const svg=new Element('svg');svg.icon=id;el.appendChild(svg);
     }
   };
@@ -520,7 +520,11 @@ test('右键选定范围与学习视图分开保留，目录改名迁移排除�
     peer.version=2;peer.paint();assert.equal(lab.find('sv-recall').hidden,false);
     mode(lab,'收藏题');assert.equal(lab.find('sv-quiz').hidden,false);
     mode(lab,'选择题');mode(lab,'背诵组');
-    lab.find('sv-fold').click();await nextUpdate();
+    const hideLearn=lab.find('sv-fold');
+    assert.equal(hideLearn.children[0].icon,'x');
+    assert.equal(hideLearn.attrs['aria-label'],'收起 Learn');
+    assert.equal(hideLearn.title,'收起 Learn');
+    hideLearn.click();await nextUpdate();
     assert.equal(peer.studyVisible,false);assert.equal(quiz.study.visible,false);
     assert.equal(lab.ribbons.length,1);assert.equal(lab.panes.length,0);
     assert.equal(isolated.study.visible,true);

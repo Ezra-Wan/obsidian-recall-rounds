@@ -871,10 +871,11 @@ function studySurface(plugin,api,primary){
         this.importText=elem(this.importButton,'span','sv-import-name',t('导入题库','Import questions'));
         this.importText.hidden=true;
         if(!mobile&&Menu)button(tools,'sv-icon sv-move',t('移动 Learn','Move Learn'),moveMenu,'panels-top-left');
+        if(plugin.skins)button(tools,'sv-icon sv-skins',t('切换皮肤','Change skin'),()=>plugin.skins.open(),'palette');
         button(tools,'sv-icon sv-settings',t('Learn 设置','Learn settings'),()=>settings(),'settings');
         button(tools,'sv-icon sv-fold',t('收起 Learn','Hide Learn'),()=>{
           if(primary.visible())primary.toggle();
-        },'chevron-down');
+        },'x');
         this.body=elem(root,'div','sv-sections');
         // A touchscreen laptop can also report a mouse. Follow the pointer
         // in use so a touch never depends on a hover-only add button.
@@ -1049,7 +1050,9 @@ function studySurface(plugin,api,primary){
           this.copyImport.textContent=copyLabel;
           this.copyImport.setAttribute('aria-label',copyLabel);
           this.copyImport.title=text('和原文件一起发给 AI','Send to your AI with the source file');
+          this.releaseSkin?.();
           this.sharedLook.replaceChildren();
+          this.releaseSkin=plugin.skins?.settings(this.sharedLook);
           lookSettings(this.sharedLook,text);
         }
         // Only redraw live preferences. A participant with a pending form keeps its draft.
@@ -1088,6 +1091,7 @@ function studySurface(plugin,api,primary){
         this.containerEl.scrollTop=0;
       }
       hide(){
+        this.releaseSkin?.();this.releaseSkin=null;
         for(const {release} of this.mounted.values())release?.();
         this.mounted.clear();this.pages.clear();this.layout=null;
       }

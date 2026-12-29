@@ -190,6 +190,7 @@ function mount(root,banks,data,save,skipped=0,renderExplanation,renderMedia,hint
       const title=el(tools,'span','yp-book',bank.name);
       title.title=bank.name;
     }
+    if(host.openSkins)iconButton(tools,'yp-skins','palette','切换皮肤',host.openSkins);
     const practice=el(bar,'div','yp-practice');
     practice.setAttribute('role','group');practice.setAttribute('aria-label','练习');
     clearOrder=orderMenu(practice,{el,iconButton,paintIcon,initial:app.order,disabled:mode==='history',

@@ -12,6 +12,7 @@ module.exports=class QuizPractice {
   constructor(host,dir){
     this.app=host.app;
     this.directory=dir;
+    if(host.skins)this.openSkins=()=>host.skins.open();
     this.registerEvent=event=>host.registerEvent(event);
     this.addCommand=command=>host.addCommand(command);
     const progress=jsonFile(this.app.vault.adapter,dir+'/data.json');

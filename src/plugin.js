@@ -10,6 +10,7 @@ const {joinStudyArea}=require('./study-area')
 
 const QuizPractice=require('./quiz-plugin')
 const {prepareQuizDirectory}=require('./quiz-store')
+const {createSkinPicker}=require('./skin-picker')
 
 class Study extends Plugin{
  async onload(){
@@ -31,6 +32,7 @@ class Study extends Plugin{
   this.indexed=false;this.seq=0;this.raw=new Map();this.items=[];this.idx=new Map();this.version=0;this.queue=Promise.resolve()
   this.document=this.app.workspace.containerEl?.ownerDocument||globalThis.document
   const w=this.app.workspace,v=this.app.vault,cache=this.app.metadataCache
+  this.skins=createSkinPicker(this)
   this.registerStudyView()
   this.registerGroups()
   this.registerChoices(w)
@@ -186,6 +188,7 @@ class Study extends Plugin{
  }
  onunload(){
   this.dead=true
+  this.skins?.dispose()
   this.quiz?.onunload();this.quiz=null
   if(!this.obs)return
   this.dialog?.close()
