@@ -27,4 +27,6 @@
 !/tests/*.test.cjs
 !/tests/*.test.js
 !/tests/practice-fixture.js
+!/tests/fixtures/
+!/tests/fixtures/blank-skins.zip
 !/simulate.js

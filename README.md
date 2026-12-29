@@ -58,8 +58,14 @@ Numbers are part of question titles. Editing answers preserves checks. Inserting
 
 **Sync reviews for matching titles** is off by default. Enabling it gives identical titles across this vault’s review groups the lowest existing count, even if answers differ. Restoring the previous counts before confirmation also undoes new checks on those questions.
 
+## Skins
+
+Use the palette in Learn or the quiz window, or open **Appearance → Skins**. Choose from 15 built-in skins or select **Default** at the top to restore the original appearance. Expanding a group lets you browse. Select a style to apply it.
+
+**Import skins** accepts one JSON or ZIP file with one or more groups. Importing preserves your current selection. Recall copies the styles and referenced images into this vault, so you can move the original file afterwards. Removing the active group restores **Default**.
+
 ## Storage and compatibility
 
-Back up notes and attachments along with `xigai-mirror/data.json` and the entire `xigai-mirror/quiz/` directory. This build uses the default interface. Custom skins are not available. Tablet controls support swipes and long presses. Testing the combined plugin on a physical iPad is still pending.
+Back up notes and attachments along with `xigai-mirror/data.json` and the entire `xigai-mirror/quiz/` directory. Include `xigai-mirror/skins/` to preserve the selection and imported skins. Tablet controls support swipes and long presses. Testing the combined plugin on a physical iPad is still pending.
 
 [Development and local checks](DEVELOPMENT.md) · [AI import rules](SKILL.md) · [MIT license](LICENSE)

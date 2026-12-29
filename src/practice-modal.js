@@ -72,7 +72,7 @@ class PracticeModal extends Modal {
       if(markerWarning)new Notice(markerWarning);
       this.unmount=mount(root,[view],data,(snapshot,graded)=>this.plugin.putProgress(snapshot,graded),skipped,
         (host,q)=>renderExplanation(this.app,host,q),createMediaRenderer(this.app,obsidian),this.plugin.study.hints,{
-          setIcon:obsidian.setIcon,close:()=>this.close(),
+          setIcon:obsidian.setIcon,close:()=>this.close(),openSkins:this.plugin.openSkins,
           // Obsidian handles Esc before the event reaches the focused button.
           // While a popover is visible, it gets the first chance to dismiss itself.
           onEscape:dismiss=>{
