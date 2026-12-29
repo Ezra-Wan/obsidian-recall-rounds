@@ -59,7 +59,7 @@ test("permanent ribbon button and command publish one boolean per toggle and pre
   const {p,button,toggle,writes,changes,presence}=fixture()
   const state=structuredClone(p.s)
   assert.equal(p.studyVisible,true)
-  assert.match(button.attrs["aria-label"],/Learn/)
+  assert.equal(button.attrs["aria-label"],"收起 Rondino")
   assert.equal(p.bar.children.length,0)
   assert.deepEqual(presence,[true])
   button.click()
@@ -76,7 +76,7 @@ test("live peer wins over disk, remote changes are silent and stale listeners ar
   assert.equal(fixture(false).p.studyVisible,false)
   const {p,workspace:w,button,toggle,writes,changes,presence}=fixture(true,false,"en")
   assert.equal(p.studyVisible,false)
-  assert.match(button.attrs["aria-label"],/Learn/i)
+  assert.equal(button.attrs["aria-label"],"Open Rondino")
   w.trigger("study-view:change-v1","true")
   assert.equal(p.studyVisible,false)
   w.trigger("study-view:change-v1",true)
@@ -250,7 +250,7 @@ test("empty and populated groups stay on the same panel with identical editing, 
 
 test("renamed plugin keeps its installation and data identity",()=>{
   const manifest=require("../manifest.json")
-  assert.equal(manifest.name,"Recall Rounds · 背题")
+  assert.equal(manifest.name,"Rondino")
   assert.equal(manifest.id,"xigai-mirror")
   assert.equal(manifest.author,"Ezra-Wan")
   assert.match(manifest.description,/大题.*打卡.*抽背/)

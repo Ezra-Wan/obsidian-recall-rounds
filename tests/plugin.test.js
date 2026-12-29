@@ -485,9 +485,9 @@ test('右键选定范围与学习视图分开保留，目录改名迁移排除�
     const original=learn();
     assert.equal(toggles().length,1);
     const oldToggle=toggles()[0];
-    assert.equal(lab.find('sv-title').textContent,'Quiz & Recall');
-    assert.equal(lab.panes[0].view.getDisplayText(),'Quiz & Recall');
-    assert.equal(otherVault.find('sv-title').textContent,'Quiz');
+    assert.equal(lab.find('sv-title').textContent,'Rondino');
+    assert.equal(lab.panes[0].view.getDisplayText(),'Rondino');
+    assert.equal(otherVault.find('sv-title').textContent,'Rondino');
     assert.equal(lab.root().getAttribute('data-minimal'),'true');
     assert.equal(otherVault.root().getAttribute('data-minimal'),'false');
     assert.equal(lab.find('sv-kind-name'),undefined);
@@ -522,8 +522,8 @@ test('右键选定范围与学习视图分开保留，目录改名迁移排除�
     mode(lab,'选择题');mode(lab,'背诵组');
     const hideLearn=lab.find('sv-fold');
     assert.equal(hideLearn.children[0].icon,'x');
-    assert.equal(hideLearn.attrs['aria-label'],'收起 Learn');
-    assert.equal(hideLearn.title,'收起 Learn');
+    assert.equal(hideLearn.attrs['aria-label'],'收起 Rondino');
+    assert.equal(hideLearn.title,'收起 Rondino');
     hideLearn.click();await nextUpdate();
     assert.equal(peer.studyVisible,false);assert.equal(quiz.study.visible,false);
     assert.equal(lab.ribbons.length,1);assert.equal(lab.panes.length,0);
@@ -543,7 +543,7 @@ test('右键选定范围与学习视图分开保留，目录改名迁移排除�
     assert.notEqual(learn(),original);
     assert.equal(toggles().length,1);assert.notEqual(toggles()[0],oldToggle);
     oldToggle.callback();assert.equal(other.studyVisible??other.study.visible,true);
-    assert.equal(lab.find('sv-title').textContent,first==='quiz'?'Recall':'Quiz');
+    assert.equal(lab.find('sv-title').textContent,'Rondino');
     assert.equal(lab.root().getAttribute('data-minimal'),'true');
     assert.equal(lab.ribbons[0].icon,'rounds-learn-mark');
     assert.equal(icons.marks.size,2);
@@ -807,7 +807,7 @@ test('组内答案冲突需要选来源，处理时保留 Learn 和所有组，�
   practiceRow(lab,1);assert.ok(!p.dialog);
   const conflict=p.detailDialog;
   assert.equal(conflict.title,'选择答案来源');
-  assert.equal(lab.find('sv-title').textContent,'Quiz');
+  assert.equal(lab.find('sv-title').textContent,'Rondino');
   assert.equal(rowsOf(lab).length,2);
   const sources=conflict.contentEl.all().filter(n=>n.className==='sv-source');
   assert.equal(sources.length,2);
@@ -827,7 +827,7 @@ test('打包版设置齿轮能打开原生设置，个性化和题库偏好分�
   const p=await lab.start();
   lab.find('sv-settings').click();await nextUpdate();
   const tab=lab.app.setting.activeTab;
-  assert.equal(tab.name,'Learn');assert.equal(tab.page,'quiz');
+  assert.equal(tab.name,'Rondino');assert.equal(tab.page,'quiz');
   const layout=tab.containerEl.all().find(n=>n.attrs['aria-label']==='选项快捷键');
   assert.equal(layout.attrs.role,'radiogroup');
   assert.deepEqual(layout.children.map(b=>b.textContent),['1234','QWER','ASDF']);
@@ -1065,9 +1065,15 @@ test('移动学习区只移交原生标题栏，不装饰工作区的外边界',
   v.containerEl.closest=selector=>selector==='.workspace-tabs'?parent.group:null;
   v.onResize();
   assert.equal(v.head.hidden,true);assert.equal(v.tools.parentElement,a.bar);
-  assert.equal(v.caption.textContent,'Quiz');assert.ok(!a.group.className);
+  assert.equal(v.caption.textContent,'Rondino');assert.ok(!a.group.className);
+  v.contentEl.clientWidth=250;v.onResize();
+  assert.equal(v.caption.textContent,'Rondino');
+  assert.equal(v.caption.textContent,v.getDisplayText());
   parent=b;lab.w.trigger('layout-change');
   assert.equal(v.tools.parentElement,b.bar);assert.ok(!b.group.className);
+  assert.equal(v.caption.textContent,'Rondino');
+  v.contentEl.clientWidth=360;v.onResize();
+  assert.equal(v.caption.textContent,'Rondino');
   mode(lab,'错题本');
   assert.equal(v.head.hidden,true);assert.equal(v.tools.parentElement,b.bar);
   mode(lab,'选择题');assert.equal(v.tools.parentElement,b.bar);
@@ -1082,7 +1088,7 @@ test('Learn 图标跟随侧栏折叠和活动页签，点灰底入口会唤回�
   assert.equal(state(),'true');
   root.collapsed=true;lab.w.trigger('layout-change');
   assert.equal(state(),'false');
-  assert.equal(quiz.ribbon.attrs['aria-label'],'打开 Learn');
+  assert.equal(quiz.ribbon.attrs['aria-label'],'打开 Rondino');
   lab.w.revealed=null;quiz.ribbon.click();await nextUpdate();
   assert.equal(lab.w.revealed,leaf);
   assert.equal(quiz.study.visible,true);
@@ -1090,7 +1096,7 @@ test('Learn 图标跟随侧栏折叠和活动页签，点灰底入口会唤回�
   assert.equal(state(),'false');
   group.activeLeaf=leaf;lab.w.trigger('active-leaf-change');
   assert.equal(state(),'true');
-  assert.equal(quiz.ribbon.attrs['aria-label'],'收起 Learn');
+  assert.equal(quiz.ribbon.attrs['aria-label'],'收起 Rondino');
   assert.equal(lab.panes.length,1);assert.deepEqual(lab.writes,[]);
   quiz.onunload();
 });
@@ -1106,17 +1112,18 @@ test('搜索 Learn 打开或唤回原面板，不重复创建、不关闭作答�
   await Promise.all([open(),open(),open()]);
   assert.equal(lab.panes.length,1);
   const leaf=lab.panes[0];
-  assert.equal(leaf.view.getDisplayText(),'Quiz');
-  assert.equal(lab.find('sv-title').textContent,'Quiz');
-  assert.equal(quiz.ribbon.label,'Learn');assert.equal(quiz.ribbon.icon,'book-open-check');
-  assert.ok(!quiz.ribbon.all().some(node=>node.textContent==='Learn'));
+  assert.equal(leaf.view.getDisplayText(),'Rondino');
+  assert.equal(lab.find('sv-title').textContent,'Rondino');
+  assert.equal(quiz.ribbon.label,'Rondino');assert.equal(quiz.ribbon.icon,'book-open-check');
+  assert.ok(!quiz.ribbon.all().some(node=>node.textContent==='Rondino'));
   let focused=0;
   leaf.view.containerEl.ownerDocument={defaultView:{focus(){focused++}}};
   groupEdit(lab,quiz,0,'组一',['题库/甲.md']);mode(lab,'错题本');lab.w.revealed=null;
   await open();assert.equal(focused,1);assert.equal(lab.w.revealed,leaf);
-  assert.equal(lab.find('sv-title').textContent,'Quiz');assert.equal(lab.named('错题本').attrs['aria-checked'],'true');
+  assert.equal(lab.find('sv-title').textContent,'Rondino');assert.equal(lab.named('错题本').attrs['aria-checked'],'true');
   mode(lab,'选择题');lab.named('开始练习').click();await quiz.dialog.ready;
   const modal=quiz.dialog;modal.contentEl.key('2');
+  assert.equal(modal.modalEl.getAttribute('aria-label'),'Rondino · 选择题');
   await open();assert.equal(quiz.dialog,modal);
   assert.equal(modal.contentEl.querySelector('.yp-choices').children[1].attrs['aria-pressed'],'true');
   assert.deepEqual(lab.writes,[true]);assert.equal(lab.panes.length,1);
@@ -1125,9 +1132,14 @@ test('搜索 Learn 打开或唤回原面板，不重复创建、不关闭作答�
   quiz.onunload();await open();
   assert.equal(lab.panes.length,0);
 });
-test('选择题随 Recall 安装，沿用原有背诵插件 ID',()=>{
+test('Rondino 同时提供选择题和背诵，沿用原有背诵插件 ID',()=>{
   const manifest=JSON.parse(fs.readFileSync(path.join(release,'manifest.json'),'utf8'));
-  assert.equal(manifest.name,'Recall Rounds · 背题');
+  assert.equal(manifest.name,'Rondino');
+  assert.equal(require('../src/brand').productName,manifest.name);
+  for(const file of ['README.md','README.zh-CN.md']){
+    const firstLine=fs.readFileSync(path.join(__dirname,'..',file),'utf8').split(/\r?\n/,1)[0];
+    assert.equal(firstLine,'# '+manifest.name);
+  }
   assert.equal(manifest.id,'xigai-mirror');
   assert.equal(manifest.author,'Ezra-Wan');
   assert.match(manifest.description,/单选.*多选.*错题/);
@@ -1968,6 +1980,32 @@ function unifiedWorkspace(){
   return {...lab,host,icons,notices};
 }
 
+test('桌面和平板使用同一个 Rondino 标题，缩放面板保留组、导入页和 Learn 命令',async t=>{
+  for(const mobile of [false,true]){
+    const lab=unifiedWorkspace(),{host,app}=lab;
+    app.isMobile=mobile;
+    t.after(()=>host.onunload());
+    await host.onload();await nextUpdate();
+    const {view}=lab.panes[0],quiz=lab.find('sv-quiz'),recall=lab.find('sv-recall');
+    const command=lab.palette.get('xigai-mirror:open-learn');
+    assert.match(command.name,/Learn/);
+    for(const width of [480,225,320]){
+      view.contentEl.clientWidth=width;view.onResize();
+      assert.equal(view.getDisplayText(),'Rondino');
+      assert.equal(lab.find('sv-title').textContent,'Rondino');
+      assert.equal(lab.find('sv-quiz'),quiz);
+      assert.equal(lab.find('sv-recall'),recall);
+      assert.equal(lab.tabs[0].name,'Rondino');
+      assert.equal(lab.palette.get('xigai-mirror:open-learn'),command);
+    }
+    view.navigate(null,'导入题库',()=>{});
+    view.contentEl.clientWidth=260;view.onResize();
+    assert.equal(lab.find('sv-title').textContent,'导入题库');
+    view.navigate(null);
+    assert.equal(lab.find('sv-title').textContent,'Rondino');
+  }
+});
+
 test('合并版从同一个入口加载两种题，只有一个窗口、设置页和命令集，记录分开写入',async t=>{
   const lab=unifiedWorkspace(),{host}=lab;
   t.after(()=>host.onunload());
@@ -2002,7 +2040,7 @@ test('旧插件仍启用时保留背诵面板，不接管旧版选择题，也�
     assert.ok(find('sv-recall'));assert.equal(find('sv-quiz'),undefined);
     assert.ok(!host.quiz);assert.ok(!palette.has('xigai-mirror:practice'));
     assert.ok(!disk.has('.obsidian/plugins/xigai-mirror/quiz'));
-    assert.equal(notices.length,1);assert.match(notices[0],/停用旧版 Quiz Rounds/);
+    assert.equal(notices.length,1);assert.match(notices[0],/停用旧版 Quiz Rounds，再重新加载 Rondino/);
   }
 });
 
@@ -2022,7 +2060,7 @@ test('旧选择题存档损坏时保留文件，背诵仍可用',async t=>{
 test('误把 Quiz 进度当成 Recall 存档时拒绝覆盖',async()=>{
   const {host,disk}=unifiedWorkspace();
   host.stored={version:1,stats:{},sessions:{}};
-  await assert.rejects(host.onload(),/Recall 数据格式/);
+  await assert.rejects(host.onload(),/背诵数据格式/);
   host.onunload();
   assert.equal(disk.size,0);assert.equal(host.writes.length,0);
 });

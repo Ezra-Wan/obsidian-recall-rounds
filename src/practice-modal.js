@@ -1,5 +1,6 @@
 'use strict';
 const obsidian=require('obsidian');
+const {productName}=require('./brand');
 const {Modal,Notice,Component,MarkdownRenderer}=obsidian;
 const {createMediaRenderer}=require('./media');
 const {mount}=require('./ui');
@@ -36,7 +37,7 @@ class PracticeModal extends Modal {
     this.plugin=plugin;
     this.request=request;
     this.modalEl.classList.add('yp-modal');
-    this.modalEl.setAttribute('aria-label','Recall Rounds · 选择题');
+    this.modalEl.setAttribute('aria-label',productName+' · 选择题');
   }
   async onOpen(){
     // Obsidian attaches a modal to the focused window. Move the full overlay

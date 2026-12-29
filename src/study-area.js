@@ -1,4 +1,5 @@
 'use strict';
+const {productName}=require('./brand');
 // The two features contribute sections to one native view and one settings tab.
 function joinStudyArea(plugin,api,part){
   const w=plugin.app.workspace;
@@ -114,8 +115,6 @@ function studySurface(plugin,api,primary){
   const doc=w?.containerEl?.ownerDocument||globalThis.document;
   const t=(zh,en)=>primary.language?.()==='en'?en:zh;
   const ordered=()=>[...parts.values()].sort((a,b)=>a.order-b.order);
-  const title=()=> 'Learn';
-  const panelName=()=>[parts.has('quiz')?'Quiz':'',parts.has('recall')?'Recall':''].filter(Boolean).join(' & ')||title();
   function inDrawer(leaf,drawer){
     if(!drawer||leaf?.getRoot?.()!==drawer)return false;
     const content=leaf.view?.contentEl;
@@ -372,7 +371,7 @@ function studySurface(plugin,api,primary){
   }
   function schedule(where,force=false){
     operation=operation.then(()=>show(where,force)).catch(()=>{
-      if(!dead&&Notice)new Notice(t('未能打开面板，请点左侧 Learn 重试。','Could not open the panel. Click Learn to try again.'));
+      if(!dead&&Notice)new Notice(t('未能打开面板，请点左侧圆形 R 图标重试。','Could not open the panel. Click the round R icon to try again.'));
     });
     return operation;
   }
@@ -425,8 +424,8 @@ function studySurface(plugin,api,primary){
     const checks=[];
     if(quiz)checks.push(text('选择题用 node main.js --check-quiz 新文件.md --expect N','For multiple choice, run node main.js --check-quiz file.md --expect N'));
     if(recall?.marker)checks.push(text('背诵题用 node main.js --check 新文件.md --expect N','For long answers, run node main.js --check file.md --expect N'));
-    if(checks.length)rows.push(text('有权限时，在受信任的 Recall Rounds 目录里按题型检查。'+checks.join('。')+'。N 为原件中该类预计入库数，未知就省略 --expect N。逐题对照原件，处理 issues 和 warnings。大文件可先用 --summary，再用 --line 行号 或 --find 关键词 查题。无执行权限时请我从 Learn 的检查页「复制识别结果」，没拿到结果只报整理数。',
-      'If permitted, check each question type in the trusted Recall Rounds directory. '+checks.join('. ')+'. Count eligible items of that type from the original, omitting --expect N if unknown. Compare each question and answer against the source and review issues and warnings. For large files use --summary, then --line N or --find TEXT. Without execution permission ask me for “Copy check results” in Learn. Report only conversion counts until checked.'));
+    if(checks.length)rows.push(text('有权限时，在受信任的 '+productName+' 目录里按题型检查。'+checks.join('。')+'。N 为原件中该类预计入库数，未知就省略 --expect N。逐题对照原件，处理 issues 和 warnings。大文件可先用 --summary，再用 --line 行号 或 --find 关键词 查题。无执行权限时请我从学习面板的检查页「复制识别结果」，没拿到结果只报整理数。',
+      'If permitted, check each question type in the trusted '+productName+' directory. '+checks.join('. ')+'. Count eligible items of that type from the original, omitting --expect N if unknown. Compare each question and answer against the source and review issues and warnings. For large files use --summary, then --line N or --find TEXT. Without execution permission ask me for “Copy check results” in the study panel. Report only conversion counts until checked.'));
     if(recall?.marker)rows.push(text('检查背诵题时，用 --marker 传入上文的识别标记，按普通参数传递。',
       'For Recall, pass the marker shown above as a literal --marker argument.'));
     rows.push(text('交付可直接保存的 .md 文件，整篇不套代码块。缺答案、答案冲突、图文不清和不支持的题留在题库外，单列原文、题号或页码和原因。另核对「原题总数 = 各类入库数之和 + 待确认数」。不确定就标明。',
@@ -434,7 +433,7 @@ function studySurface(plugin,api,primary){
     if(file)rows.push(text(`告诉我把新文件放在库内 ${file}，如有重名先换名。`,`Suggest saving the new file as ${file} in the vault. Use a fresh name on conflict.`));
     else rows.push(text('请我选一个没有被排除的新文件名和位置。','Ask me for an eligible new file name and location.'));
     if(quiz&&!file)rows.push(text('提醒我右键新笔记检查「加入学习范围」。','Remind me to check the new note’s study scope from its context menu.'));
-    if(quiz)rows.push(text('提醒我在 Learn 的选择题组中勾选新笔记。','Remind me to select the new note in a quiz group in Learn.'));
+    if(quiz)rows.push(text('提醒我在学习面板的选择题组中勾选新笔记。','Remind me to select the new note in a quiz group in the study panel.'));
     if(recall?.marker&&(!file||!recall.grouped(file)))rows.push(text('提醒我把新笔记加入背诵组。','Remind me to add the note to a recall group.'));
     return rows.join('\n\n');
   }
@@ -736,11 +735,11 @@ function studySurface(plugin,api,primary){
   // The left launcher remains available even when all study controls are off.
   const mark=acquireRoundsIcon(api);
   const launcherIcon=mark.id;
-  const ribbon=plugin.addRibbonIcon?.(launcherIcon,title(),activate);
+  const ribbon=plugin.addRibbonIcon?.(launcherIcon,productName,activate);
   if(ribbon){
     ribbon.classList.add('sv-launcher');
     ribbon.setAttribute('role','button');ribbon.tabIndex=0;
-    ribbon.title=title();
+    ribbon.title=productName;
     ribbon.onkeydown=e=>{
       if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.isComposing||e.keyCode===229)return;
       if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();if(!e.repeat)activate()}
@@ -758,8 +757,9 @@ function studySurface(plugin,api,primary){
     const state=sample||showing();
     if(sample)node.setAttribute('aria-hidden','true');
     else{
-      node.setAttribute('aria-label',state?t('收起 Learn','Hide Learn'):t('打开 Learn','Open Learn'));
-      node.title=state?t('收起 Learn','Hide Learn'):t('打开 Learn','Open Learn');
+      const action=(state?t('收起 ','Hide '):t('打开 ','Open '))+productName;
+      node.setAttribute('aria-label',action);
+      node.title=action;
     }
     node.setAttribute('aria-expanded',String(state));
     node.style?.setProperty?.('--sv-icon-size',size+'px');
@@ -780,8 +780,8 @@ function studySurface(plugin,api,primary){
       ribbon.getBoundingClientRect?.().width===0;
     if(missing){
       if(!alternative){
-        alternative=button(doc.body,'sv-launcher sv-fallback',title(),activate,launcherIcon);
-        if(alternative.firstElementChild)elem(alternative,'span','sv-launcher-text',title());
+        alternative=button(doc.body,'sv-launcher sv-fallback',productName,activate,launcherIcon);
+        if(alternative.firstElementChild)elem(alternative,'span','sv-launcher-text',productName);
       }
       // Keep the shortcut out of the vault switcher while the left drawer is open.
       if(mobile)alternative.hidden=w.leftSplit?.collapsed===false;
@@ -793,7 +793,7 @@ function studySurface(plugin,api,primary){
   function lookSettings(root,t){
     const box=elem(root,'section','sv-look sv-pref-section');
     const head=elem(box,'div','sv-group-head');
-    const name=t('学习面板','Learn panel');
+    const name=t('学习面板','Study panel');
     elem(head,'h3','',name);
     const preview=elem(head,'div','sv-launcher sv-preview');
     setIcon?.(preview,launcherIcon);
@@ -848,7 +848,7 @@ function studySurface(plugin,api,primary){
     class StudyView extends ItemView{
       constructor(leaf){super(leaf);this.canDropAnywhere=true;this.childrenByPart=new Map()}
       getViewType(){return type}
-      getDisplayText(){return panelName()}
+      getDisplayText(){return productName}
       getIcon(){return launcherIcon}
       async onOpen(){
         if(dead)return;
@@ -865,15 +865,15 @@ function studySurface(plugin,api,primary){
         applyPanelLook();
         this.backButton=button(head,'sv-icon sv-back',t('返回','Back'),()=>this.route?.back?.(),'arrow-left');
         this.backButton.hidden=true;
-        this.heading=elem(head,'strong','sv-title',panelName());
+        this.heading=elem(head,'strong','sv-title',this.getDisplayText());
         const tools=this.tools=elem(head,'div','sv-head-tools');
         this.importButton=button(tools,'sv-icon sv-import',t('导入题库','Import questions'),()=>enterLibrary(),'file-input');
         this.importText=elem(this.importButton,'span','sv-import-name',t('导入题库','Import questions'));
         this.importText.hidden=true;
-        if(!mobile&&Menu)button(tools,'sv-icon sv-move',t('移动 Learn','Move Learn'),moveMenu,'panels-top-left');
+        if(!mobile&&Menu)button(tools,'sv-icon sv-move',t('移动面板','Move panel'),moveMenu,'panels-top-left');
         if(plugin.skins)button(tools,'sv-icon sv-skins',t('切换皮肤','Change skin'),()=>plugin.skins.open(),'palette');
-        button(tools,'sv-icon sv-settings',t('Learn 设置','Learn settings'),()=>settings(),'settings');
-        button(tools,'sv-icon sv-fold',t('收起 Learn','Hide Learn'),()=>{
+        button(tools,'sv-icon sv-settings',t('设置','Settings'),()=>settings(),'settings');
+        button(tools,'sv-icon sv-fold',t('收起 ','Hide ')+productName,()=>{
           if(primary.visible())primary.toggle();
         },'x');
         this.body=elem(root,'div','sv-sections');
@@ -907,7 +907,7 @@ function studySurface(plugin,api,primary){
       }
       syncHeader(){
         if(!this.body||dead)return;
-        const name=panelName();
+        const name=this.getDisplayText();
         const label=this.route?.label;
         this.brand.hidden=!!label;
         this.importButton.hidden=!!label;
@@ -1010,7 +1010,7 @@ function studySurface(plugin,api,primary){
   if(PluginSettingTab&&plugin.addSettingTab){
     class AreaSettings extends PluginSettingTab{
       constructor(){
-        super(app,plugin);this.name=title();this.icon=launcherIcon;
+        super(app,plugin);this.name=productName;this.icon=launcherIcon;
         this.mounted=new Map();this.pages=new Map();
       }
       display(){
@@ -1021,10 +1021,10 @@ function studySurface(plugin,api,primary){
           this.layout=elem(this.containerEl,'div','sv-prefs');
           const top=elem(this.layout,'div','sv-pref-head');
           const name=elem(top,'div','sv-brand');
-          elem(name,'h2','',title());
+          elem(name,'h2','',productName);
           this.copyImport=button(name,'sv-text-button sv-copy-import','',copyImport);
           this.nav=elem(top,'div','sv-segments sv-pref-tabs');
-          this.nav.setAttribute('role','tablist');this.nav.setAttribute('aria-label',title());
+          this.nav.setAttribute('role','tablist');this.nav.setAttribute('aria-label',productName);
           this.nav.onkeydown=e=>{
             const ids=[...this.triggers.keys()],i=ids.indexOf(this.page);
             const next=adjacentChoice(e,i,ids.length);
@@ -1111,7 +1111,7 @@ function studySurface(plugin,api,primary){
         return;
       }
     }catch{/* The native settings list is still reachable. */}
-    if(Notice)new Notice(t('请从 Obsidian 设置中打开 Learn。','Open Learn in Obsidian settings.'));
+    if(Notice)new Notice(t('请从 Obsidian 设置中打开 '+productName+'。','Open '+productName+' in Obsidian settings.'));
   }
   function refresh(){
     view?.reconcile();tab?.reconcile();launcher();

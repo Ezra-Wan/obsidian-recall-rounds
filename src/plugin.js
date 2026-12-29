@@ -1,5 +1,6 @@
 'use strict';
 // Plugin lifecycle and composition. Keep state on the one Study instance.
+const {productName}=require('./brand')
 const {addEditor}=require('./editor-decorations')
 const {defaults,setupGroups}=require('./groups')
 const {getGuidePref,localText,setupLanguage,studyViewKey}=require('./language')
@@ -17,7 +18,7 @@ class Study extends Plugin{
   const stored=await this.loadData()||{}
   if(this.dead)return
   if(Array.isArray(stored)||typeof stored!=="object"||stored.stats&&stored.sessions){
-   throw Error("Recall 数据格式不正确。请勿用 Quiz 的 data.json 覆盖背诵进度。")
+   throw Error("背诵数据格式不正确。请勿用选择题的 data.json 覆盖背诵进度。")
   }
   this.s={documents:{},legacySections:{},sections:{},groups:{},folders:{},marks:{},skip:{},favorites:{},...stored,options:{...defaults,...stored.options}}
   // Expanding an old vault's rules without a preview could clear duplicate
@@ -84,7 +85,7 @@ class Study extends Plugin{
  async startQuiz(){
   const old="yiji-practice",plugins=this.app.plugins
   if(plugins?.enabledPlugins?.has?.(old)||plugins?.plugins?.[old]){
-   new Notice("请先停用旧版 Quiz Rounds，再重新加载 Recall Rounds，选择题进度会自动导入。",10000)
+   new Notice("请先停用旧版 Quiz Rounds，再重新加载 "+productName+"，选择题进度会自动导入。",10000)
    return
   }
   try{
@@ -95,7 +96,7 @@ class Study extends Plugin{
   }catch(error){
    this.quiz?.onunload();this.quiz=null
    if(!this.dead){
-    console.error("Recall Rounds: failed to open quiz data",error)
+    console.error(productName+": failed to open quiz data",error)
     new Notice("选择题记录读取失败。原文件已保留，请检查旧题库文件和存储权限后重新加载。背诵仍可使用。",12000)
    }
   }

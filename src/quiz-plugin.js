@@ -108,7 +108,7 @@ module.exports=class QuizPractice {
     this.saveScope();
     this.study.render();
     this.schedule(0);
-    if(value && !this.study.visible)new Notice('已加入学习范围。点击左侧 Learn 展开。');
+    if(value && !this.study.visible)new Notice('已加入学习范围。点左侧圆形 R 图标展开面板。');
   }
   renameScope(before,after){
     if(!Object.keys(this.rules).some(k=>k===before||k.startsWith(before+'/')))return;
