@@ -1,4 +1,35 @@
-# Recall Rounds 更新日志
+# Rondino 更新日志
+
+## 4.0.0 · Rondino
+
+### 合并选择题与背诵
+
+- Recall Rounds 与 Quiz Rounds 合并为 **Rondino**，沿用 `xigai-mirror`。只需安装一个插件，选择题和背诵在同一面板分别建组。
+- 保留圆点 R 图标，命令面板仍可搜 `Learn`。修复恢复工作区时可能重复新建面板的问题。
+- 旧版 Quiz 停用后首次加载会复制选择题进度、分组、范围和索引，保留旧文件。背诵继续使用原存档。升级前请阅读[安装与升级](README.zh-CN.md#安装与升级)。
+- 答题顺序和错题本分别切换。顺序、随机、混合各自保存普通练习和错题重练的进度。已移出错题本的题，距上次作答满 24 小时后才可能在混合模式中额外出现。
+- 选项键最多支持前五项，其余可点选。按住空格时可以改选，松开时提交。平板保留触控翻题与历史错题手势。
+- 统一 AI 导入提示词和检查工具。`--check` 继续检查背诵题，新加 `--check-quiz` 检查选择题。
+- 合并离线构建与测试，打包后核对 ZIP 内的四个安装文件。
+
+### 皮肤
+
+- 新增 15 套内置皮肤。点学习面板或答题窗口的调色板即可切换，也可以从「个性化 → 皮肤」进入。点「默认」恢复原有外观。
+- 单个 JSON 或 ZIP 可导入多组皮肤。展开和导入时保持当前外观，同名项自动编号，旧项不被覆盖。
+- 样式与 PNG 图片保存在当前库的 `xigai-mirror/skins/`。导入后可以移走原件。移除当前皮肤所在的导入组会恢复默认。
+- 修复长名称加编号后无法选用，以及窗口刷新失败时可能误删已保存副本的问题。
+
+### 平板试用
+
+- 学习面板使用 Obsidian 左侧栏。左右轻扫切换收藏，长按组名管理分组。普通模式用圆环表示首遍进度，极简模式只显示数字。
+- 三格打卡默认显示为 20 像素，每格可点击区域为 44 × 44 像素。保留用户设置的方格大小，处理触屏点错相邻方格的问题。
+- 抽背在正文定位，打开新笔记时进入阅读模式。点题旁的「…」可修改答案、插题或免背。
+
+### English
+
+Rondino 4.0.0 brings quizzes and written review into one plugin. Quiz order and mistake practice have separate controls and saved positions. Tablet users can switch modes with a swipe and manage groups with a long press. The same skin applies to the study panel and quiz window, with 15 built-in choices and JSON or ZIP imports.
+
+**Upgrading from Quiz Rounds** requires the old `yiji-practice/` folder. Disable the plugin and keep the folder in place until you verify the copied records. Recall Rounds users keep the existing `xigai-mirror` folder. [Installation and upgrade notes](README.md#install-or-update)
 
 ## 3.4.0
 

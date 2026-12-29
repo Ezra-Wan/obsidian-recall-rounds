@@ -1,61 +1,41 @@
 # Rondino
 
-Practice quizzes and review written answers in your Obsidian notes.
+[**下载 4.0.0 · Download**](https://github.com/Ezra-Wan/obsidian-rondino/releases/download/4.0.0/obsidian-rondino-4.0.0.zip) · [简体中文](README.zh-CN.md) · [English](#english) · [更新日志 · Changelog](CHANGELOG.md) · Obsidian 1.7.2+
 
-[简体中文](README.zh-CN.md) · [Install or update](#install-or-update) · [Changelog](CHANGELOG.md)
+在 Obsidian 里练选择题、复习错题，在原笔记旁给大题打卡。选择题组和背诵组共用一个面板，点左侧圆形 R 或在命令面板搜 `Learn` 即可打开。
 
-| Version | Features |
-| --- | --- |
-| [Recall Rounds 3.4.0 · Stable](https://github.com/Ezra-Wan/obsidian-rondino/releases/tag/3.4.0) | Written review on desktop. Group notes, check off three passes and revisit starred questions. |
-| [Rondino · Development](https://github.com/Ezra-Wan/obsidian-rondino/blob/develop/README.md) | Adds multiple-choice quizzes, mistake review and 15 built-in skins. One plugin for both question types. |
+- **选择题**支持单选、多选、图片、公式和答案解析。顺序、随机和混合练习分别记录进度，错题可单独重练。
+- **背诵**支持三次打卡、分组抽背和收藏。题旁备注和答案修改会写回 Markdown 原文。
+- **题库**可直接使用库内笔记，也可导入 Markdown 并核对识别出的题目与答案。
+- **外观**内置 15 套皮肤，支持从 JSON 或 ZIP 导入自定义样式。
 
-This page covers **Recall Rounds 3.4.0** for Obsidian desktop 1.7.2 or later. To bring your Quiz Rounds progress into Rondino, [follow the upgrade guide](https://github.com/Ezra-Wan/obsidian-rondino/blob/develop/README.md#install-or-update) before removing the old plugin.
+## 安装与升级
 
-## Install or update
+将 `obsidian-rondino-4.0.0.zip` 解压到当前库的 `.obsidian/plugins/`，保留文件夹名 `xigai-mirror`。重新加载 Obsidian，在第三方插件中启用 **Rondino**。
 
-Download the matching ZIP from [Releases](https://github.com/Ezra-Wan/obsidian-rondino/releases/tag/3.4.0). Extract it and put the `xigai-mirror` folder in your vault’s `.obsidian/plugins/` directory. Reload Obsidian and enable Recall Rounds under **Settings → Community plugins**.
+**升级前，先停用旧插件并备份其目录。** 从 Recall Rounds 升级时，只替换 `main.js`、`manifest.json`、`styles.css` 和 `SKILL.md`，保留 `data.json` 与所有子目录。
 
-To update an existing installation, disable the plugin and back up its folder. Replace only `main.js`, `manifest.json`, `styles.css` and `SKILL.md`. **Keep `data.json`** for your groups, favorites and review history.
+从 Quiz Rounds 迁移时，保留 `yiji-practice/` 目录。Rondino 首次加载选择题时会复制同一库中的旧记录。已有 `xigai-mirror/quiz/` 时会继续使用其中的记录。核对分组、错题和进度后再处理旧目录。
 
-## Start with your notes
+支持平板触控，iPad 真机体验仍待验证。
 
-Search for `Learn` in the command palette or click the round R in the left ribbon. **Checkmarks appear only in notes you add to a review group.** Hiding Learn hides the checkmarks and preserves your progress.
+## English
 
-| Material | How to add it |
-| --- | --- |
-| Notes in this vault | Open a note and press `Alt + G` to choose a group. Use the pencil beside a group to select several notes. Run **Check questions in current note** to see what the plugin recognizes. |
-| Markdown outside this vault | Choose **Import questions** in Learn. Select a file or paste Markdown, check the questions and answers, then import and add the note to a group. |
-| PDFs, scans or photos | Copy the AI import prompt from Learn. Send the prompt and original material to an AI of your choice. Verify the question count and answers against the original before importing the Markdown. |
+Practice multiple-choice questions, revisit mistakes and track review passes beside written answers in your Obsidian notes. Both question types share one panel. Open it from the round R icon or search for `Learn` in the command palette.
 
-New vaults recognize level-three headings and lines starting with `Q:` or `Q：` as questions. Write the answer below the question. **Question matching** lets you choose different heading levels or prefixes. Changes apply across this vault. You can keep or restore the rules in Learn. Recall skips content inside paired `quiz` markers.
+- **Quizzes** support single and multiple answers, images, formulas and explanations. Sequential, random and mixed practice each remember your place. You can review mistakes separately.
+- **Written review** includes three checkmarks per question, random review by group and favorites. Remarks and answer edits are saved to the original Markdown.
+- **Question banks** can use notes already in your vault. Import Markdown and check the detected questions and answers before saving.
+- **Appearance** includes 15 built-in skins. You can also import custom styles from JSON or ZIP files.
 
-## Review
+### Install or update
 
-| Action | How it works |
-| --- | --- |
-| Record a pass | In Reading view or Live Preview, click one of the three boxes beside a question. Click the last checked box to undo one pass. |
-| Check progress | The count shows how many questions you have reviewed at least once. The bar shows all three passes. Click the count for a breakdown by note. |
-| Review at random | Click the shuffle icon to open a question in the original note. Unseen questions come first. Questions with one check then appear more often than those with two. |
-| Focus on favorites | Star a question and move the switch to the star. Shuffle draws from the group’s favorites, including questions with all three checks. |
-| Write a note or edit an answer | In Reading view, click the note icon or right-click an answer and choose **Edit answer**. Saving writes to the Markdown file. |
+Extract `obsidian-rondino-4.0.0.zip` into your vault’s `.obsidian/plugins/` directory. Keep the folder name `xigai-mirror`. Reload Obsidian and enable **Rondino** under Community plugins.
 
-Click **+** to group notes across folders. Double-click a group name to rename it. Right-click to edit or delete the group. A note can belong to multiple groups and shares its checks across them.
+**Disable and back up existing plugins before upgrading.** For Recall Rounds, replace only `main.js`, `manifest.json`, `styles.css` and `SKILL.md`. Keep `data.json` and all subfolders.
 
-Under **Learn → Appearance**, turn on **Minimal mode** to place a short progress bar below the count. Hover over the switch row to reveal **+**. Right-click or long-press a group name to edit it.
+For Quiz Rounds, keep `yiji-practice/` in the same vault. Rondino copies its records when quizzes first load. If `xigai-mirror/quiz/` already exists, Rondino keeps using that copy. Check your groups, mistakes and progress before removing the old folder.
 
-## Edits and recovery
+Touch controls are available on tablets. Testing on a physical iPad is still pending.
 
-- Numbers are part of the question title. Editing an answer preserves its checks. Inserting a question leaves other titles intact. After a section rename, you can confirm whether to keep checks when the questions still match.
-- If a note moves, use the missing entry in its group to reconnect it. Deleting a group keeps progress by default. You can choose to erase checks for notes used only by that group.
-- **Sync reviews for matching titles** is off by default. Turning it on gives questions with identical titles across all review groups in this vault the **lowest existing count**, even if the answers differ. Until you confirm, you can restore the original counts. This also undoes any new checks on the affected questions.
-
-<details>
-<summary>Install from source and check an import</summary>
-
-Copy the four installation files directly from the repository root. No build step is required. Run `node --test --test-isolation=none tests/*.test.cjs` with Node.js 24 to run the tests.
-
-Run `node main.js --check "questions.md" --summary` for a read-only count. [SKILL.md](SKILL.md) contains instructions for local AI tools.
-
-</details>
-
-[MIT license](LICENSE)
+[MIT License](LICENSE)

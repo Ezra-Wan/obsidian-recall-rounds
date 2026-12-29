@@ -1,61 +1,22 @@
 # Rondino
 
-在 Obsidian 笔记里刷选择题、复习错题、背大题。
+[**下载 4.0.0**](https://github.com/Ezra-Wan/obsidian-rondino/releases/download/4.0.0/obsidian-rondino-4.0.0.zip) · [English](README.md#english) · [更新日志](CHANGELOG.md) · Obsidian 1.7.2 及以上
 
-[English](README.md) · [安装与升级](#安装与升级) · [更新日志](CHANGELOG.md)
+在 Obsidian 里练选择题、复习错题，在原笔记旁给大题打卡。选择题组和背诵组共用一个面板，点左侧圆形 R 或在命令面板搜 `Learn` 即可打开。
 
-| 版本 | 功能 |
-| --- | --- |
-| [Recall Rounds 3.4.0 · 正式版](https://github.com/Ezra-Wan/obsidian-rondino/releases/tag/3.4.0) | 桌面端背诵简答题和论述题，支持逐题打卡、分组抽背和收藏。 |
-| [Rondino · 开发版](https://github.com/Ezra-Wan/obsidian-rondino/blob/develop/README.zh-CN.md) | 在背诵基础上加入单选、多选、错题复习和 15 套内置皮肤。只需安装一个插件。 |
-
-下文介绍 **Recall Rounds 3.4.0 正式版**，适用于 Obsidian 桌面版 1.7.2 及以上。要把 Quiz Rounds 的记录转入 Rondino，请先保留旧插件目录，按[开发版升级说明](https://github.com/Ezra-Wan/obsidian-rondino/blob/develop/README.zh-CN.md#安装与升级)操作。
+- **选择题**支持单选、多选、图片、公式和答案解析。顺序、随机和混合练习分别记录进度，错题可单独重练。
+- **背诵**支持三次打卡、分组抽背和收藏。题旁备注和答案修改会写回 Markdown 原文。
+- **题库**可直接使用库内笔记，也可导入 Markdown 并核对识别出的题目与答案。
+- **外观**内置 15 套皮肤，支持从 JSON 或 ZIP 导入自定义样式。
 
 ## 安装与升级
 
-从 [Releases](https://github.com/Ezra-Wan/obsidian-rondino/releases/tag/3.4.0) 下载对应版本的安装包。解压后把 `xigai-mirror` 文件夹放进当前库的 `.obsidian/plugins/`，重新加载 Obsidian，在「设置 → 第三方插件」里启用 Recall Rounds。
+将 `obsidian-rondino-4.0.0.zip` 解压到当前库的 `.obsidian/plugins/`，保留文件夹名 `xigai-mirror`。重新加载 Obsidian，在第三方插件中启用 **Rondino**。
 
-从「逐题背诵」或旧版升级时，先停用插件并备份原目录。只替换 `main.js`、`manifest.json`、`styles.css` 和 `SKILL.md`，**保留原有的 `data.json`**。原来的打卡、收藏和分组都在这里。
+**升级前，先停用旧插件并备份其目录。** 从 Recall Rounds 升级时，只替换 `main.js`、`manifest.json`、`styles.css` 和 `SKILL.md`，保留 `data.json` 与所有子目录。
 
-## 从自己的笔记开始
+从 Quiz Rounds 迁移时，保留 `yiji-practice/` 目录。Rondino 首次加载选择题时会复制同一库中的旧记录。已有 `xigai-mirror/quiz/` 时会继续使用其中的记录。核对分组、错题和进度后再处理旧目录。
 
-按 `Ctrl + P` 搜 `Learn`，或点左侧的圆形 R。**只有加入背诵组的笔记会显示题旁方格。** 收起 Learn 会隐藏方格，进度保留。
-
-| 资料在哪 | 从哪里开始 |
-| --- | --- |
-| 已在库里 | 打开笔记，按 `Alt + G` 选组，或点组旁的铅笔批量勾选。运行「检查当前笔记的题目」可核对识别范围。 |
-| 在库外 | 在 Learn 点「导入题库」，选 Markdown 文件或粘贴文字。核对题目与答案后导入，再点「加入背诵组」。 |
-| 只有 PDF、照片或试卷 | 在「导入题库」里复制 AI 导入提示词，把它和原件交给你选的 AI，再导入返回的 Markdown。请对照原件核对题数和答案。 |
-
-新库默认把三级标题或以 `Q：`、`Q:` 开头的行当作题目，下面写答案。「题目识别」可改标题级别和行首前缀。修改规则会影响本库的背诵组，保存后可在 Learn 保留或恢复。成对的 `quiz` 标记内的选择题会被跳过。
-
-## 背诵和打卡
-
-| 操作 | 用法 |
-| --- | --- |
-| 打卡 | 在阅读模式或实时预览中点题旁方格。三格对应三遍，点最后一个已勾选的方格可撤销一遍。 |
-| 看进度 | 数字统计至少背过一遍的题量。进度条的三种颜色对应各遍进度，点数字看每篇笔记的分布。 |
-| 抽背 | 点组旁的交叉箭头，在正文打开题目。先抽没背过的题，之后优先抽只背过一遍的题。 |
-| 复习收藏 | 给题目标星，把拨片切到星标。此时只抽该组的收藏题，包括已经打满三勾的题。 |
-| 写备注或改答案 | 阅读时点击题旁备注图标，或右键答案选「修改答案」。保存会写回 Markdown 原文。 |
-
-点「＋」新建组，可跨文件夹勾选。双击组名直接改名，右键可编辑或删除组。一篇笔记可以加入多个组，同一道题只需打一次勾。
-
-在 Learn 的「个性化」里开启**极简模式**，进度条会缩到数字下方。鼠标移到拨片一行时显示「＋」，右键或长按组名仍可编辑。
-
-## 修改笔记和恢复进度
-
-- 题号属于题名。修改答案会保留原题的勾，插题不会替后面的题重新编号。整节改名后，如果题目仍能一一对应，可确认保留原记录。
-- 笔记移走后，可从组内的缺失提示重新关联。删除组默认保留记录。主动选择永久清除时，只清除该组独有笔记的打卡记录。
-- 「相同题同步打卡记录」默认关闭。开启后，本库所有背诵组里题名完全相同的题共用**最低打卡次数**，即使答案不同。确认保留前可以恢复开启前的记录，期间新增的相关打卡也会撤回。
-
-<details>
-<summary>从源码安装和检查题库</summary>
-
-直接复制仓库根目录中的四个安装文件即可，无需构建。使用 Node.js 24 运行 `node --test --test-isolation=none tests/*.test.cjs` 执行测试。
-
-运行 `node main.js --check "题库.md" --summary` 可只读核对识别数量。给本地 AI 使用的导入规则见 [SKILL.md](SKILL.md)。
-
-</details>
+支持平板触控，iPad 真机体验仍待验证。
 
 [MIT 许可](LICENSE)
